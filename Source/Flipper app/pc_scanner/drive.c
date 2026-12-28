@@ -777,7 +777,7 @@ static const char* gees(char* s, size_t n, int32_t v) {
 static void view_force(Canvas* c, const Pc* p) {
     const Drive* d = &p->drive;
     const int cx = 28, cy = 38, r = 25, gx = 62, gy = 62, gw = 65, gh = 28;
-    char s[16];
+    char s[32];
     title(c, p, "G-FORCE");
     if(!d->forces) {
         canvas_set_font(c, FontPrimary);
