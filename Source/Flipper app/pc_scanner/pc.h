@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "4.7"
+#define APP_VERSION "4.8"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -207,6 +207,7 @@ typedef struct {
     int32_t g_up, g_max, g_hit;
     Map map;
     int32_t limit; // of this road in cm a second, or 0
+    uint32_t sign; // the same as flash, for the speed limit sign
     uint32_t flash; // how far into a beat the shift light is, 60000 is a whole one
     uint32_t clock, jolt_ms; // now, and when the last crash was
     uint8_t jolt; // how far it moves the dashboard, 0 for not at all
@@ -374,6 +375,8 @@ int drive_pull(const Pc* p);
 int drive_bpm(const Pc* p);
 // True while the shift light is lit. It flashes, so that's half the time that drive_shift is true.
 bool drive_flash(const Pc* p);
+// Beats a minute for the speed limit sign: 0 up to 5 mph over, then 60, and 300 at 60 mph over
+int drive_sign_bpm(const Pc* p);
 // Tells the dashboard what time it is, in ms
 void drive_tick(Pc* p, uint32_t now);
 void force_line(Pc* p, const char* s);
