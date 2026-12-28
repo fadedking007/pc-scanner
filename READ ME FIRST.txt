@@ -20,7 +20,7 @@ Flipper. You only do this once.
 
 BEAMNG
 Get in a car and the dashboard shows up by itself. If it doesn't, open
-BeamNG's Mods menu and turn on "pc_scanner_dash".
+BeamNG's Mods menu and turn on "PC Scanner Dash".
 
 TO REMOVE IT
 Plug in the Flipper and double-click UNINSTALL.

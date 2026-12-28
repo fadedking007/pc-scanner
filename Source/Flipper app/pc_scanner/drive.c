@@ -1060,7 +1060,7 @@ void drive_draw(Canvas* c, const Pc* p) {
         mid(c, 64, 25, "Get in a car!");
         canvas_set_font(c, FontSecondary);
         mid(c, 64, 38, "Still nothing? Turn on");
-        mid(c, 64, 48, "\"pc_scanner_dash\" in");
+        mid(c, 64, 48, "\"PC Scanner Dash\" in");
         mid(c, 64, 58, "BeamNG's Mods menu");
     } else {
         mid(c, 64, 28, "BeamNG isn't open");

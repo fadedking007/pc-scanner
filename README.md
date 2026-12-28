@@ -158,6 +158,7 @@ To look for one right away, right-click the orange gauge near the clock and pick
 
 | Version | |
 |---|---|
+| **6.6** | A picture and a description for the mod in BeamNG's Mods menu |
 | **6.5** | Low, med and high for the leaning and bumps |
 | **6.4** | The dashboard leans with the g-forces and feels bumps and landings |
 | **6.3** | The BeamNG screens are in a better order |
@@ -230,7 +231,7 @@ Open an [issue](https://github.com/fadedking007/pc-scanner/issues) and say what 
 
 ## Build it yourself
 
-Copy `Source/Flipper app/pc_scanner` into `applications_user` in your firmware's code, then run `./fbt fap_pc_scanner`. The BeamNG mod is the `lua` folder in a zip.
+Copy `Source/Flipper app/pc_scanner` into `applications_user` in your firmware's code, then run `./fbt fap_pc_scanner`. The BeamNG mod is the `lua` and `mod_info` folders in a zip.
 
 ## Credits
 
