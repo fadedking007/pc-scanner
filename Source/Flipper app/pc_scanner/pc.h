@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "4.3"
+#define APP_VERSION "4.4"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -334,7 +334,7 @@ bool drive_shift(const Pc* p);
 #define SHAKE_SLOW 2
 // How hard the car is pulling: 0 (not much) to 3 (very)
 int drive_pull(const Pc* p);
-// Beats a minute for the shift light: 300 where it comes on, 600 at the limiter
+// Beats a minute for the shift light: 150 where it comes on, 300 at the limiter
 int drive_bpm(const Pc* p);
 // True while the shift light is lit. It flashes, so that's half the time that drive_shift is true.
 bool drive_flash(const Pc* p);

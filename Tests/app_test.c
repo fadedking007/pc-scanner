@@ -133,7 +133,7 @@ int main(int ac,char**av){if(ac>1)return serve();u8g2_SetupDisplay(&u,cb,cb,cb,c
  for(int n=0;n<3000;n++){sprintf(b,"P,%d,%d,%d,%d",rand()%20000-10000,rand()%20000-10000,rand()%999,n%7?0:rand()%9999);feed(&a,b);a.drive.clock+=rand()%60;a.drive.v[DRpm]=rand()%9000;a.drive.v[DSpeed]=rand()%12000;a.drive.v[DLights]=rand()&0x777;a.drive.view=n%3==2?5:n%3;if(n%5==0)shot(&a,"jz.pbm");}
  drive_reset(&a.drive);CK(!a.drive.g_max&&!a.drive.g_hit);}
  {Pc a;pc_init(&a);a.set[SetBoot]=0;rd(&a,45,60,60,70,1);feed(&a,"M,5,BeamNG.drive");feed(&a,"N,1");feed(&a,"I,0,0,0,7000,Ibishu Covet");a.page=PAGE_DRIVE;uint32_t t=1000;
- int rpm[]={5000,6440,6720,7000,7600},want[]={0,300,450,600,600};
+ int rpm[]={5000,6440,6720,7000,7600},want[]={0,150,225,300,300};
  for(int k=0;k<5;k++){dl(&a,1000,0,3,4000,rpm[k],0);if(want[k])CK(drive_shift(&a)&&drive_bpm(&a)==want[k]);else CK(!drive_shift(&a));drive_tick(&a,t+=10);
   int on=0,lit=0,was=0;for(int i=0;i<1000;i++){drive_tick(&a,t+=10);bool f=drive_flash(&a);lit+=f;if(f&&!was)on++;was=f;}
   CK(want[k]?abs(on-want[k]/6)<=2:!on);CK(!want[k]||abs(lit-500)<25);}

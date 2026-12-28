@@ -32,7 +32,7 @@ After you play, you get your top speed, distance, cars used, resets, crashes and
 
 ![After you play](Pictures/after-you-play.png)
 
-**Sensitive to flashing lights?** The shift light flashes 5 to 10 times a second, on the screen and with the red LED. Turn off **Shift light** in the Flipper's settings, and **Crash shake** and **Tach shake** if moving pictures bother you.
+**Sensitive to flashing lights?** The shift light flashes 2 to 5 times a second, on the screen and with the red LED. Turn off **Shift light** in the Flipper's settings, and **Crash shake** and **Tach shake** if moving pictures bother you.
 
 ## Updates
 

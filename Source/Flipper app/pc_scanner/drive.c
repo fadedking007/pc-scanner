@@ -376,10 +376,9 @@ static int32_t dial_top(const Drive* d) {
 int drive_bpm(const Pc* p) {
     const Drive* d = &p->drive;
     int32_t from = red_from(d), end = d->redline ? d->redline : d->revs;
-    if(d->v[DRpm] <= from || end <= from) return 300;
-    int32_t bpm = 300 + (d->v[DRpm] - from) * 300 / (end - from);
-    // Ten flashes a second is about as fast as this screen can show
-    return bpm > 600 ? 600 : bpm;
+    if(d->v[DRpm] <= from || end <= from) return 150;
+    int32_t bpm = 150 + (d->v[DRpm] - from) * 150 / (end - from);
+    return bpm > 300 ? 300 : bpm;
 }
 
 bool drive_flash(const Pc* p) {
