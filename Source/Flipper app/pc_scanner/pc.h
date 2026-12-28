@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "3.3"
+#define APP_VERSION "3.4"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -307,7 +307,7 @@ void pc_turn(Pc* p, int way);
 void pc_offer(Pc* p);
 // Call now and then with how full the Flipper is
 void pc_battery(Pc* p, int percent, bool plugged);
-// Writes the % if it's running on battery, ending at x. Returns how wide it is.
+// Draws a battery bar if the Flipper isn't plugged in, ending at x. Returns how wide it is.
 int battery_draw(Canvas* c, const Pc* p, int x, int y);
 bool pc_page_shown(const Pc* p, uint8_t page);
 uint8_t recap_sheets(const Pc* p);

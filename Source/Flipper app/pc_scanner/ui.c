@@ -107,7 +107,7 @@ static bool any_bad(const Pc* p, uint8_t* count) {
 }
 
 static void header(Canvas* c, const Pc* p, const char* title) {
-    // The % needs some room
+    // The battery needs some room
     bool cell = p->battery != NONE;
     canvas_draw_box(c, 0, 0, 128, 11);
     canvas_set_color(c, ColorWhite);
@@ -117,7 +117,7 @@ static void header(Canvas* c, const Pc* p, const char* title) {
     int shown = 0;
     for(int i = PAGES - 1; i >= 0; i--) {
         if(!pc_page_shown(p, i)) continue;
-        int x = (cell ? 92 : 114) - 3 * shown++;
+        int x = (cell ? 100 : 114) - 3 * shown++;
         if(i == p->page)
             canvas_draw_box(c, x, 4, 3, 3);
         else
@@ -129,7 +129,7 @@ static void header(Canvas* c, const Pc* p, const char* title) {
     uint8_t n;
     bool bad = any_bad(p, &n);
     if(n && (!bad || p->frame % 8 < 5)) {
-        sign(c, cell ? 61 : 79);
+        sign(c, cell ? 66 : 79);
     }
     canvas_set_color(c, ColorBlack);
     canvas_set_font(c, FontSecondary);
@@ -356,8 +356,8 @@ static void page_game(Canvas* c, const Pc* p) {
         snprintf(t, sizeof(t), "%d/%d", sheet + 1, sheets);
         canvas_draw_str(c, 26, 9, t);
         for(int i = 0; i < 3; i++) {
-            if(sheet) canvas_draw_line(c, 46 - i, 3 + i, 46 + i, 3 + i);
-            if(sheet + 1 < sheets) canvas_draw_line(c, 53 - i, 7 - i, 53 + i, 7 - i);
+            if(sheet) canvas_draw_line(c, 50 - i, 3 + i, 50 + i, 3 + i);
+            if(sheet + 1 < sheets) canvas_draw_line(c, 58 - i, 7 - i, 58 + i, 7 - i);
         }
         canvas_set_color(c, ColorBlack);
         if(sheet + 1 < sheets) { // the last one is about the PC

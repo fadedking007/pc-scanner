@@ -33,7 +33,7 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '3.3'
+$version = '3.4'
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
 # Only one copy at a time
@@ -122,6 +122,32 @@ function Connect-Usb {
     } catch { $script:note = 'USB is busy' }
     try { $port.Dispose() } catch { }
     return $null
+}
+
+function Get-Ports { return ([IO.Ports.SerialPort]::GetPortNames() | Sort-Object) -join ' ' }
+
+# The cable is faster, so it's used whenever it's there. While on Bluetooth this looks for it every
+# two seconds, and hands back the port once PC Scanner has answered on it. Until then Bluetooth stays
+# connected, so nothing is lost if the cable only charges or another program has the port.
+$script:portsWere = ''
+$script:cableTries = 0
+$script:cableLook = [DateTime]::MinValue
+
+function Find-Cable([bool]$driving) {
+    $now = Get-Date
+    if (($now - $script:cableLook).TotalSeconds -lt 2) { return $null }
+    $script:cableLook = $now
+    $ports = Get-Ports
+    if ($ports -ne $script:portsWere) { $script:portsWere = $ports; $script:cableTries = 0; $script:cableAgain = $now.AddSeconds(30) }
+    if (-not $ports) { return $null }
+    # Asking takes a moment. So after a few tries it waits, and doesn't ask again in the middle of a drive.
+    if ($script:cableTries -ge 4) {
+        if ($driving -or $now -lt $script:cableAgain) { return $null }
+        $script:cableTries = 3
+        $script:cableAgain = $now.AddSeconds(30)
+    }
+    $script:cableTries++
+    return Connect-Usb
 }
 
 # ---------- Bluetooth ----------
@@ -1191,10 +1217,10 @@ while (-not $script:stop) {
         # few tries this only looks about every 20 seconds
         # Flippy Claude keeps this file fresh while it has the whole Flipper on Bluetooth. The app
         # can't be open on the Flipper then, so there's nothing to look for.
-        $other = Get-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'Flippy Claude\wireless')
+        $other = Get-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'Flippy Claude\wireless') -ErrorAction Ignore
         $taken = $other -and ((Get-Date) - $other.LastWriteTime).TotalSeconds -lt 25
         if ($taken) { $waits = 0; $script:note = 'Flippy Claude has the Flipper' }
-        elseif (-not $port -and ($waits -lt 3 -or $waits % 4 -eq 0)) { $ble = Connect-Ble }
+        elseif (-not $port -and ($waits -lt 5 -or $waits % 4 -eq 0)) { $ble = Connect-Ble }
         if (-not $port -and -not $ble) {
             $waits++
             $text = "Not connected: $($script:note)"
@@ -1208,12 +1234,16 @@ while (-not $script:stop) {
             Set-LinkFile 'none'
             Stop-Worker
             Stop-Nvidia   # let the graphics card rest while nobody is looking
-            Pause-For 2500
+            # Quick at first, so pulling the cable out goes to Bluetooth without a long gap
+            $rest = if ($waits -lt 5) { 700 } else { 2500 }
+            Pause-For $rest
             Watch-Game
-            Pause-For 2500
+            Pause-For $rest
             continue
         }
         $waits = 0
+        $script:portsWere = ''
+        $script:cableTries = 0
         $tick = 0
         $bye = $false
         $script:extraSent = ''
@@ -1226,6 +1256,20 @@ while (-not $script:stop) {
     $started = Get-Date
     Update-Gauge
     $driving = $script:gauge -and ((Get-Date) - $script:driveSeen).TotalSeconds -lt 2
+    if ($ble -and ($cable = Find-Cable $driving)) {
+        Write-Log "the cable is in, so switching from Bluetooth to USB on $($cable.PortName)"
+        $port = $cable
+        try { $ble.Service.Dispose(); $ble.Device.Dispose() } catch { }
+        $ble = $null
+        # A fresh start, so the names and everything else are sent again
+        $tick = 0
+        $bye = $false
+        $script:extraSent = ''
+        $script:offered = ''
+        $script:app = $null
+        $heard = Get-Date
+        $started = $heard
+    }
     if ($script:worker) {
         if ($script:shared.Result) { $r = $script:shared.Result; $script:tempFrom = $script:shared.TempFrom }
         elseif (-not $r) { $r = @{} }
@@ -1292,7 +1336,7 @@ while (-not $script:stop) {
         if ($ble) { try { $ble.Service.Dispose(); $ble.Device.Dispose() } catch { } }
         $port = $null
         $ble = $null
-        if ($bye) { Set-Quiet } else { Pause-For 2000 }
+        if ($bye) { Set-Quiet } else { Pause-For 700 }
     }
     $Error.Clear()
     $tick++

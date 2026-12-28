@@ -306,11 +306,16 @@ void link_draw(Canvas* c, const Pc* p, int x, int y) {
 
 int battery_draw(Canvas* c, const Pc* p, int x, int y) {
     if(p->battery == NONE) return 0;
-    char s[8];
-    snprintf(s, sizeof(s), "%d%%", p->battery);
-    canvas_set_font(c, FontSecondary);
-    canvas_draw_str_aligned(c, x, y, AlignRight, AlignBottom, s);
-    return canvas_string_width(c, s);
+    // A bar and not a number, so it can't be mixed up with the readings next to it
+    int left = x - 15, top = y - 7;
+    canvas_draw_frame(c, left, top, 14, 7);
+    canvas_draw_box(c, left + 14, top + 2, 1, 3);
+    int fill = (p->battery + 5) / 10;
+    if(fill > 10) fill = 10;
+    if(fill < 1) fill = 1;
+    // Blinks when it's nearly empty
+    if(p->battery > 10 || p->frame % 10 < 6) canvas_draw_box(c, left + 2, top + 2, fill, 3);
+    return 15;
 }
 
 // All the lights that are on, side by side
@@ -338,7 +343,7 @@ static void lamps(Canvas* c, const Pc* p, int x, int y) {
     for(size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++) {
         if(!all[i].on) continue;
         int w = all[i].icon ? all[i].icon->w : canvas_string_width(c, all[i].name);
-        if(x + w > (p->battery == NONE ? 121 : 97)) return; // full
+        if(x + w > (p->battery == NONE ? 121 : 105)) return; // full
         if(all[i].icon) {
             icon(c, x, y, all[i].icon);
         } else {
@@ -434,7 +439,7 @@ static void title(Canvas* c, const Pc* p, const char* s) {
     canvas_set_font(c, FontPrimary);
     char t[24]; // long car names stop before the corner
     snprintf(t, sizeof(t), "%s", s);
-    for(size_t n = strlen(t); n && canvas_string_width(c, t) > (p->battery == NONE ? 112 : 90); n--) t[n - 1] = 0;
+    for(size_t n = strlen(t); n && canvas_string_width(c, t) > (p->battery == NONE ? 112 : 98); n--) t[n - 1] = 0;
     canvas_draw_str(c, 3, 9, t);
     canvas_set_color(c, ColorBlack);
     canvas_set_font(c, FontSecondary);
@@ -490,7 +495,7 @@ static void view_codes(Canvas* c, const Pc* p) {
     if(n) {
         snprintf(s, sizeof(s), n > 4 && p->battery == NONE ? "%d (+%d)" : "%d", n, n - 4);
         canvas_set_color(c, ColorWhite);
-        right(c, p->battery == NONE ? 115 : 87, 9, s);
+        right(c, p->battery == NONE ? 115 : 98, 9, s);
         canvas_set_color(c, ColorBlack);
         right(c, 126, 62, "Hold OK to clear");
         return;

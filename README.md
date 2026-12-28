@@ -10,15 +10,15 @@ Like a car's OBD2 reader, but for your PC. Your Flipper shows live temperatures 
 2. Plug in your Flipper and close qFlipper.
 3. Double-click **INSTALL**.
 
-It sets up the PC program, the Flipper app and the BeamNG mod in one go, and skips anything you don't have. Windows may warn you that it doesn't recognize the file, because it isn't signed. Everything it runs is plain text, so you can read it first.
+It sets up the PC program, the Flipper app and the BeamNG mod in one go, and skips anything you don't have. Windows may warn you about the file, because it isn't signed. If you're happy to run it, click **Run**, or **More info** and then **Run anyway**. Everything it runs is plain text, so you can read it first.
 
 Then open **Apps > USB > PC Scanner** on the Flipper.
 
-**For Bluetooth**, open the app, unplug the cable, and pair **PC Scan ...** in Windows Settings once.
+**For Bluetooth**, open the app, unplug the cable, and pair **PC Scan ...** in Windows Settings once. It uses the cable whenever that's plugged in, and goes back to Bluetooth when you pull it out.
 
 ## What it does
 
-**PC readings.** CPU and GPU temperature and use, memory, disk, network, graphs, and "trouble codes" such as *P0217 CPU overheating* with a fix you can start from the Flipper. Hold OK to clear a code, like with a real scanner. If the problem is still there, it comes back later, and serious ones come back within an hour. There are optional warnings that buzz, flash or show a message. Away from the cable, you also see the Flipper's own battery, with a warning at 10%.
+**PC readings.** CPU and GPU temperature and use, memory, disk, network, graphs, and "trouble codes" such as *P0217 CPU overheating* with a fix you can start from the Flipper. Hold OK to clear a code, like with a real scanner. If the problem is still there, it comes back later, and serious ones come back within an hour. There are optional warnings that buzz, flash or show a message. Away from the cable, there's also a small battery bar for the Flipper itself, with a warning at 10%.
 
 **Game mode.** It opens by itself once you're really playing, and gives you a recap when you quit. A game that's just open in the background doesn't count, and neither does the Roblox home screen.
 

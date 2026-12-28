@@ -8,8 +8,8 @@ PC SCANNER for Flipper Zero
 That sets up the PC program, the Flipper app and the BeamNG mod in one go,
 and skips anything you don't have.
 
-Windows may say it doesn't recognize the file, because it isn't signed.
-If you're happy to run it, click "More info", then "Run anyway".
+Windows may warn you about the file, because it isn't signed. If you're
+happy to run it, click "Run", or "More info" and then "Run anyway".
 
 Then, on the Flipper: Apps > USB > PC Scanner
 
