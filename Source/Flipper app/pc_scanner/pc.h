@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "6.2"
+#define APP_VERSION "6.3"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -474,6 +474,8 @@ uint8_t drive_list(const Pc* p, uint8_t ids[CAR_CODES], uint8_t* row);
 bool drive_scroll(Pc* p, int by, bool held);
 // Clears the selected code, or all of them
 void drive_clear(Pc* p);
+// Up or down on the dashboard: moves through the codes first, then to another screen
+void drive_turn(Pc* p, int by, bool held);
 void pc_draw(Canvas* c, const Pc* p);
 float pc_sine(float a);
 void drive_reset(Drive* d);

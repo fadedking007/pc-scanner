@@ -282,6 +282,18 @@ bool drive_scroll(Pc* p, int by, bool held) {
     return true;
 }
 
+void drive_turn(Pc* p, int by, bool held) {
+    // What matters while driving comes first. The map is next to both tachometers, and it goes around, so
+    // the codes are one press up from the start.
+    static const uint8_t order[DRIVE_VIEWS] = {0, VIEW_MAP, 1, VIEW_BRAKES, 5, 4, 2, VIEW_CODES};
+    if(drive_scroll(p, by, held)) return;
+    int at = 0;
+    while(at < DRIVE_VIEWS - 1 && order[at] != p->drive.view) at++;
+    p->drive.view = order[(at + by + DRIVE_VIEWS) % DRIVE_VIEWS];
+    // Coming from below, the list starts at its end, so the way back is one press too
+    p->drive.code_sel = by < 0 ? CAR_ALL : 0;
+}
+
 void drive_clear(Pc* p) {
     uint8_t ids[CAR_CODES], row;
     uint8_t n = drive_list(p, ids, &row);

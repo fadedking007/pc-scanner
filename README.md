@@ -43,7 +43,7 @@ It opens by itself once you're really playing, and gives you a recap when you qu
 
 ![A drive in BeamNG: launching, crashing and following the map](Pictures/demo.gif)
 
-It shows up by itself while BeamNG is open. Press up and down to switch screens.
+It shows up by itself while BeamNG is open. Press up and down to switch screens. What you need while driving comes first: tachometer, map, round tachometer, brakes, g-forces, race timer, car info and car codes. It goes around in a circle, so the codes are one press up from the first one.
 
 - **Two tachometers** with speed, gear and warning lights. They shake when you accelerate hard, and get slammed around when you crash.
 - **Shift light** set to each car's real redline. It flashes faster as you get closer to the limiter.

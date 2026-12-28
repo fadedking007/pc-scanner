@@ -269,20 +269,14 @@ static bool handle_key(Pc* p, const InputEvent* e) {
     case InputKeyUp:
         if(p->page == PAGE_GRAPH) p->series = (p->series + 3) % 4;
         if(p->page == PAGE_CODES && p->sel) p->sel--;
-        if(p->page == PAGE_DRIVE && !drive_scroll(p, -1, e->type == InputTypeRepeat)) {
-            p->drive.view = (p->drive.view + DRIVE_VIEWS - 1) % DRIVE_VIEWS;
-            p->drive.code_sel = 0;
-        }
+        if(p->page == PAGE_DRIVE) drive_turn(p, -1, e->type == InputTypeRepeat);
         if(p->page == PAGE_GAME && p->game.sheet) p->game.sheet--;
         if(p->page == PAGE_SETTINGS) p->set_sel = (p->set_sel + pc_rows(p->folder) - 1) % pc_rows(p->folder);
         break;
     case InputKeyDown:
         if(p->page == PAGE_GRAPH) p->series = (p->series + 1) % 4;
         if(p->page == PAGE_SETTINGS) p->set_sel = (p->set_sel + 1) % pc_rows(p->folder);
-        if(p->page == PAGE_DRIVE && !drive_scroll(p, 1, e->type == InputTypeRepeat)) {
-            p->drive.view = (p->drive.view + 1) % DRIVE_VIEWS;
-            p->drive.code_sel = 0;
-        }
+        if(p->page == PAGE_DRIVE) drive_turn(p, 1, e->type == InputTypeRepeat);
         if(p->page == PAGE_GAME && p->game.sheet + 1 < recap_sheets(p)) p->game.sheet++;
         if(p->page == PAGE_CODES) {
             Code codes[CODES];
