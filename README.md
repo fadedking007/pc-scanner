@@ -2,9 +2,17 @@
 
 ![PC Scanner: navigation, dashboard and PC monitor running side by side](Pictures/banner.gif)
 
-Like a car's OBD2 reader, but for your PC. Your Flipper shows live temperatures and usage, notices when you start a game, and turns into a working dashboard for BeamNG.drive, with a tachometer, g-force meter, mini map and turn-by-turn navigation. It works over USB or Bluetooth.
+Like a car's OBD2 reader, but for your PC. Your Flipper shows live temperatures and usage, notices when you start a game, and turns into a working dashboard for BeamNG.drive, with a tachometer, g-force meter, mini map, brake temperatures and turn-by-turn navigation. It works over USB or Bluetooth.
 
-**[Download PC-Scanner.zip](https://github.com/fadedking007/pc-scanner/raw/main/PC-Scanner.zip)** · [How to install](#install) · [What it does](#what-it-does) · [Report a problem](https://github.com/fadedking007/pc-scanner/issues)
+| | |
+|---|---|
+| **Your PC** | Live temperatures and usage, graphs, trouble codes with fixes, warnings |
+| **Any game** | Opens by itself while you play, and a recap when you quit |
+| **BeamNG** | Two tachometers, shift light, speed limits, map, navigation, brakes, g-forces, race timer, car codes |
+| **The feel** | It shakes when you launch, leans in corners, and jumps when you land or crash |
+| **Extras** | Screen savers, and one-click updates for everything, even over Bluetooth |
+
+**[Download PC-Scanner.zip](https://github.com/fadedking007/pc-scanner/raw/main/PC-Scanner.zip)** · [How to install](#install) · [What it does](#what-it-does) · [What's new](#whats-new) · [Report a problem](https://github.com/fadedking007/pc-scanner/issues)
 
 ## Install
 
@@ -22,6 +30,10 @@ Then open **Apps > USB > PC Scanner** on the Flipper.
 
 ![BeamNG sends readings to your PC, your PC sends everything to the Flipper, and your button presses go back](Pictures/how-it-works.svg)
 
+## The buttons
+
+![Up and down: next screen or line. Left and right: next page. OK: open, change or reset. Hold OK: clear a code. Back: out of a folder or close.](Pictures/buttons.svg)
+
 ## What it does
 
 ### Your PC
@@ -30,8 +42,10 @@ Then open **Apps > USB > PC Scanner** on the Flipper.
 
 - CPU and GPU temperature and use, memory, disk, network, and graphs.
 - **Trouble codes** such as *P0217 CPU overheating*, with a fix you can start from the Flipper. Hold OK to clear a code. If the problem is still there, it comes back later, and serious ones come back within an hour.
-- Optional warnings that buzz, flash or show a message.
+- Optional warnings that buzz, flash or show a message. You pick the limits.
 - A battery bar for the Flipper itself when it isn't plugged in, with a warning at 10%.
+
+![A warning: CPU too hot](Pictures/warning.gif)
 
 ### Game mode
 
@@ -43,9 +57,12 @@ It opens by itself once you're really playing, and gives you a recap when you qu
 
 ![A drive in BeamNG: launching, crashing and following the map](Pictures/demo.gif)
 
-It shows up by itself while BeamNG is open. Press up and down to switch screens. What you need while driving comes first: tachometer, map, round tachometer, brakes, g-forces, race timer, car info and car codes. It goes around in a circle, so the codes are one press up from the first one.
+It shows up by itself while BeamNG is open. Press up and down to switch screens. What you need while driving comes first, and it goes around in a circle, so the codes are one press up from the first one.
 
-- **Two tachometers** with speed, gear and warning lights. They shake when you accelerate hard, and get slammed around when you crash. The whole dash also **leans** with the g-forces, to the outside in corners, up on the brakes and back on the gas, and jumps and bumps push it up and down. Set **Lean and bumps** to low, med, high or off.
+![The eight dashboard screens, in order](Pictures/dashboard-screens.png)
+
+- **Two tachometers** with speed, gear and warning lights. They shake when you accelerate hard, and get slammed around when you crash.
+- **Lean and bumps.** The whole dash moves with the g-forces, see below.
 - **Shift light** set to each car's real redline. It flashes faster as you get closer to the limiter.
 - **Speed limit** of the road you're on. The sign flashes when you're speeding, and stays dark from 20 mph over.
 - **Mini map** of the roads around you. It turns with the car and zooms out as you go faster. You can add coordinates.
@@ -58,18 +75,21 @@ It shows up by itself while BeamNG is open. Press up and down to switch screens.
 |---|---|
 | ![G-force meter](Pictures/g-force.gif) | ![Car codes](Pictures/car-codes.gif) |
 
-**The dash has weight.** Here it goes through a launch, a left and a right turn, hard braking, a jump and a bumpy road:
+### The dash has weight
 
-![The dashboard leaning with the car](Pictures/lean.gif)
+![The same corners, braking and jump on low, med and high](Pictures/lean-levels.gif)
 
-<details>
-<summary>See all the dashboard screens</summary>
+It slides to the outside in corners, up on the brakes and back on the gas. It floats up when you're in the air, and drops and bounces back when you land. This is a left turn, a right turn, hard braking and a jump, at all three levels. Pick low, med, high or off with **Lean and bumps** in the settings, under **BeamNG**. **Tach shake** (fast, slow or off) and **Crash shake** have their own.
 
-![BeamNG dashboard](Pictures/beamng-dashboard.png)
+### Speed limits and the shift light
 
-</details>
+![Passing the speed limit, then the redline](Pictures/speed-limit.gif)
 
-After you play, you get your top speed, distance, cars used, resets, crashes and longest jump. Every drive is also saved in `%LOCALAPPDATA%\PC Scanner\BeamNG_drives.txt`.
+The sign shows the limit of the road you're on. It starts flashing 5 mph over, faster the more you speed, and stays dark from 20 mph over. The shift light flashes from close to the redline, faster towards the limiter.
+
+### After you play
+
+You get your top speed, distance, cars used, resets, crashes and longest jump. Every drive is also saved in `%LOCALAPPDATA%\PC Scanner\BeamNG_drives.txt`.
 
 ![After you play](Pictures/after-you-play.png)
 
@@ -87,6 +107,8 @@ Set a destination on BeamNG's own map (press M in the game), like you always do.
 - **On the other dashboard screens**, a small sign shows up when a turn is close. It can buzz too.
 
 ![Navigation](Pictures/navigation.png)
+
+![All the signs](Pictures/turn-signs.png)
 
 In the settings, under **BeamNG**, **Turn alerts** is for the small sign and the buzz, and **Route opens map** (off at first) switches to the map by itself when you set a new destination.
 
@@ -113,9 +135,14 @@ After 10 minutes without touching the PC's mouse or keyboard, a screen saver com
 
 ### Settings
 
-![Settings](Pictures/settings.png)
+![Going through the settings](Pictures/changing-settings.gif)
 
-Nearly everything can be changed or turned off on the Flipper itself, on the settings page.
+Nearly everything can be changed or turned off on the Flipper itself, on the settings page:
+
+- **Screen:** backlight, dark screen, screen saver, startup screen
+- **PC and games:** °F or °C, how long cleared codes stay away, game mode
+- **BeamNG:** mph or km/h, speed limit, turn alerts, shift light, shakes, lean and bumps, coordinates, brake limits
+- **Warnings:** which ones, at what limit, and whether they buzz, flash or show a message
 
 > **Sensitive to flashing lights?** The shift light flashes 2 to 5 times a second, on the screen and with the red LED. The speed limit sign flashes up to 5 times a second when you're speeding. Turn off **Shift light** and **Speed limit** in the settings, under **BeamNG**, and **Crash shake**, **Tach shake** and **Lean and bumps** if moving pictures bother you.
 
@@ -126,6 +153,34 @@ Nearly everything can be changed or turned off on the Flipper itself, on the set
 PC Scanner checks for a new version once a day. When there is one, your Flipper asks if you want it. Say yes and it updates the PC program, the BeamNG mod and the Flipper app, over USB or Bluetooth, and shows which files changed. Restart BeamNG afterwards if it was open.
 
 To look for one right away, right-click the orange gauge near the clock and pick **Check for updates now**. Nothing is installed without asking. To turn the daily check off, untick **Check by itself every day** in the same menu.
+
+## What's new
+
+| Version | |
+|---|---|
+| **6.5** | Low, med and high for the leaning and bumps |
+| **6.4** | The dashboard leans with the g-forces and feels bumps and landings |
+| **6.3** | The BeamNG screens are in a better order |
+| **6.2** | Brake temperatures for all four corners |
+| **6.0** | Navigation: follows the route on BeamNG's own map |
+| **5.3** | The update screen lists every file |
+| **5.0** | Screen savers |
+
+<details>
+<summary>Older versions</summary>
+
+| Version | |
+|---|---|
+| **4.8** | The speed limit sign flashes when you speed |
+| **4.6** | Speed limits, coordinates, and settings in folders |
+| **4.5** | Mini map |
+| **4.3** | The shift light flashes |
+| **4.1** | Crashes shake the dashboard, and a g-force page |
+| **3.8** | The tachometer shakes under hard acceleration |
+| **3.7** | Clear car codes one at a time |
+| **3.3** | Battery bar and low battery warning |
+
+</details>
 
 ## What you need
 
