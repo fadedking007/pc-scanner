@@ -148,6 +148,15 @@ bool pc_parse(Pc* p, char* line) {
     case 'Y':
         road_line(p, s);
         return false;
+    case 'V': { // seconds since the mouse or keyboard was used
+        int32_t idle;
+        if(pc_read_int(&s, &idle) && !*s && idle >= 0 && idle < 1000000) {
+            p->idle = idle;
+            p->idle_when = p->drive.clock;
+            p->idle_known = true;
+        }
+        return false;
+    }
     case 'J':
         limit_line(p, s);
         return false;
@@ -226,8 +235,8 @@ bool pc_parse(Pc* p, char* line) {
     return true;
 }
 
-static const uint8_t set_default[SetCount] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 3, 3, 3, 3, 1, 1, 0, 1, 2, 1, 1, 1, 0, 1};
-static const uint8_t set_choices[SetCount] = {3, 2, 3, 3, 2, 2, 2, 2, 2, 6, 6, 5, 5, 2, 2, 3, 2, 4, 2, 3, 2, 2, 2};
+static const uint8_t set_default[SetCount] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 3, 3, 3, 3, 1, 1, 0, 1, 2, 1, 1, 1, 0, 1, 1, 1};
+static const uint8_t set_choices[SetCount] = {3, 2, 3, 3, 2, 2, 2, 2, 2, 6, 6, 5, 5, 2, 2, 3, 2, 4, 2, 3, 2, 2, 2, SAVERS + 1, 4};
 
 void pc_defaults(Pc* p) {
     memcpy(p->set, set_default, sizeof(p->set));
@@ -247,7 +256,7 @@ static void warn_reset(Pc* p) {
 }
 
 static const uint8_t folder_rows[FOLDERS][12] = {
-    {SetLight, SetDark, SetFlip, SetBoot, SetNone},
+    {SetLight, SetDark, SetFlip, SetBoot, SetSaver, SetSaverAfter, SetShow, SetNone},
     {SetTemps, SetReturn, SetGame, SetNone},
     {SetSpeed, SetLimit, SetShift, SetShake, SetCrash, SetPlace, SetNone},
     {SetLow, SetWarn, SetBuzz, SetFlash, SetMessage, SetRed, SetCpuTemp, SetGpuTemp, SetCpuUse, SetGpuUse, SetTest, SetNone},
@@ -271,9 +280,12 @@ void pc_open(Pc* p) {
         return;
     }
     Setting s = pc_row(p->folder, p->set_sel);
-    if(s == SetTest)
+    if(s == SetTest) {
         pc_warn_test(p);
-    else if(s < SetCount)
+    } else if(s == SetShow) {
+        saver_start(p);
+        p->saver_kept = true;
+    } else if(s < SetCount)
         pc_next(p, s);
 }
 

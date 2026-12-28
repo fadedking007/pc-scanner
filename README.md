@@ -34,6 +34,8 @@ After you play, you get your top speed, distance, cars used, resets, crashes and
 
 **Sensitive to flashing lights?** The shift light flashes 2 to 5 times a second, on the screen and with the red LED. The speed limit sign flashes up to 5 times a second when you're speeding. Turn off **Shift light** and **Speed limit** in the Flipper's settings, under **BeamNG**, and **Crash shake** and **Tach shake** if moving pictures bother you.
 
+**Screen saver.** After 10 minutes without touching the mouse or keyboard, the Flipper shows a screen saver, and 5 minutes later the backlight goes off. Pick one of five or turn it off under **Screen** in the settings.
+
 ## Updates
 
 PC Scanner checks for a new version once a day. When there is one, your Flipper asks if you want it. Say yes and it updates the PC program, the BeamNG mod and the Flipper app, over USB or Bluetooth. You can also right-click the orange gauge near the clock.

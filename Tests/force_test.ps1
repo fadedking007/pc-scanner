@@ -40,4 +40,8 @@ Check 'half a map is never sent' (@($l -match '^Y').Count -eq 0) $l.Count
 Read-Road 'PCSCANROAD|9|1|1|0|0|bad*stuff'; Check 'odd letters are refused' ($script:roads.Id -notmatch '^9') $script:roads.Id
 Tell 'PCSCANLIMIT|2460'; Start-Sleep -Milliseconds 50; [void](Read-Gauge); $l = "$(Get-LimitLine) $(Get-LimitLine)"; Tell 'PCSCANLIMIT|0'; Start-Sleep -Milliseconds 50; [void](Read-Gauge); $l += Get-LimitLine
 Check 'the speed limit goes along when it changes' ($l -eq 'J,2460 J,0') $l
+$at = $code.IndexOf('# For the screen saver on the Flipper'); . ([scriptblock]::Create($code.Substring($at, $code.IndexOf('# ---------- main loop', $at) - $at)))
+$script:fake = 0; function Get-Idle { $script:fake }
+$l = foreach ($i in 0..14) { $script:fake = if ($i -lt 12) { 600 + $i } else { $i - 12 }; Get-IdleLine $i }; $l = @($l | Where-Object { $_ })
+Check 'the PC says how long it was idle, and at once when it is not' (($l -join ' ') -eq 'V,600 V,605 V,610 V,0') ($l -join ' ')
 if ($bad) { exit 1 }

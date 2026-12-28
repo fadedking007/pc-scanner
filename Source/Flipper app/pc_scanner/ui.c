@@ -537,13 +537,18 @@ static const char* set_value(const Pc* p, int s, char* t, size_t n) {
     static const char* const flip[] = {"Off", "5 sec", "10 sec"};
     static const char* const back[] = {"In 1 hour", "In 4 hours", "In a day", "In a week"};
     static const char* const speeds[] = {"Like the game", "mph", "km/h"};
+    static const char* const savers[] = {"Off", "Car", "Badge", "Clock", "Stars", "Night road"};
+    static const char* const after[] = {"5 min", "10 min", "20 min", "30 min"};
     if(s == SetTest) return "Try it";
+    if(s == SetShow) return "Go";
     uint8_t v = p->set[s];
     if(s == SetLight) return light[v];
     if(s == SetTemps) return temps[v];
     if(s == SetFlip) return flip[v];
     if(s == SetSpeed) return speeds[v];
     if(s == SetReturn) return back[v];
+    if(s == SetSaver) return savers[v];
+    if(s == SetSaverAfter) return after[v];
     if(s == SetShake) return v == SHAKE_FAST ? "Fast" : v == SHAKE_SLOW ? "Slow" : "Off";
     if(s < SetCpuTemp || s >= SetBoot) return v ? "On" : "Off";
     int limit = pc_limit(p, s - SetCpuTemp);
@@ -562,7 +567,7 @@ static void page_settings(Canvas* c, const Pc* p) {
     // By setting, in the order of the list in pc.h
     static const char* const names[SetRows] = {
         "Backlight", "Dark screen", "Temps in", "Auto-flip", "Warnings", "- Buzz", "- Flash", "- Message",
-        "- Red light", "- CPU temp", "- GPU temp", "- CPU use", "- GPU use", "Boot screen", "Game mode", "Speed in", "Shift light", "Codes return", "Low battery", "Tach shake", "Crash shake", "Coordinates", "Speed limit", "Test warning"};
+        "- Red light", "- CPU temp", "- GPU temp", "- CPU use", "- GPU use", "Boot screen", "Game mode", "Speed in", "Shift light", "Codes return", "Low battery", "Tach shake", "Crash shake", "Coordinates", "Speed limit", "Screen saver", "Starts after", "Test warning", "Show it now"};
     static const char* const folders[FOLDERS] = {"Screen", "PC and games", "BeamNG", "Warnings"};
     static const char* const titles[FOLDERS + 1] = {"SETTINGS", "SCREEN", "PC", "BEAMNG", "WARNINGS"};
     char t[40];
@@ -792,6 +797,8 @@ void pc_draw(Canvas* c, const Pc* p) {
     canvas_set_color(c, ColorBlack);
     if(p->update.state != UpdateOff)
         page_update(c, p);
+    else if(p->saver)
+        saver_draw(c, p);
     else if(p->low_show && !pc_playing(p))
         page_low(c, p);
     else if(!p->live)

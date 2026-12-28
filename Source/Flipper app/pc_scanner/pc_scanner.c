@@ -14,6 +14,7 @@
 #include <gui/gui.h>
 #include <input/input.h>
 #include <loader/loader.h>
+#include <locale/locale.h>
 #include <notification/notification_messages.h>
 #include <storage/storage.h>
 #include <toolbox/md5_calc.h>
@@ -30,7 +31,7 @@
 #define OLD_FILE APP_DATA_PATH("previous.fap")
 #define SETTINGS_PATH APP_DATA_PATH("settings.bin")
 #define SETTINGS_MAGIC 0x5C
-#define SETTINGS_VERSION 8
+#define SETTINGS_VERSION 9
 #define SETTINGS_V1_SIZE 13 // before the start-up screen was added
 #define SETTINGS_V2_SIZE 14 // before game mode was added
 #define SETTINGS_V3_SIZE 17 // before codes could be cleared
@@ -38,6 +39,7 @@
 #define SETTINGS_V5_SIZE 19 // before the shaking tachometer
 #define SETTINGS_V6_SIZE 20 // before the crash shake
 #define SETTINGS_V7_SIZE 21 // before the coordinates
+#define SETTINGS_V8_SIZE 23 // before the screen saver
 #define CLEARED_PATH APP_DATA_PATH("cleared.bin")
 
 static const NotificationMessage message_dim_on = {
@@ -49,7 +51,10 @@ static const NotificationSequence sequence_dim_on = {&message_dim_on, NULL};
 // 0 always on, 1 dim, 2 whatever the Flipper normally does
 static void set_light(NotificationApp* notify, uint8_t* now, uint8_t want) {
     if(*now == want) return;
-    if(*now != 2) notification_message(notify, &sequence_display_backlight_enforce_auto);
+    // 0 always on, 1 dim, 2 up to the Flipper, 3 off
+    if(*now < 2) notification_message(notify, &sequence_display_backlight_enforce_auto);
+    if(want == 3) notification_message(notify, &sequence_display_backlight_off);
+    if(*now == 3) notification_message(notify, &sequence_display_backlight_on);
     if(want == 0) notification_message(notify, &sequence_display_backlight_enforce_on);
     if(want == 1) notification_message(notify, &sequence_dim_on);
     *now = want;
@@ -195,6 +200,7 @@ static bool on_signal(uint32_t signal, void* arg, void* ctx) {
 
 // Returns false when it's time to leave
 static bool handle_key(Pc* p, const InputEvent* e) {
+    if(saver_key(p, e->type == InputTypePress, e->type == InputTypeRelease)) return true;
     p->touched = p->frame;
     if(p->update.state != UpdateOff) {
         if(e->type == InputTypeShort && e->key == InputKeyBack &&
@@ -347,6 +353,7 @@ int32_t pc_scanner_app(void* arg) {
     memcpy(saved, app->pc.set, sizeof(saved));
     if((saved_struct_load(
             SETTINGS_PATH, saved, sizeof(saved), SETTINGS_MAGIC, SETTINGS_VERSION) ||
+        saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V8_SIZE, SETTINGS_MAGIC, 8) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V7_SIZE, SETTINGS_MAGIC, 7) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V6_SIZE, SETTINGS_MAGIC, 6) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V5_SIZE, SETTINGS_MAGIC, 5) ||
@@ -400,6 +407,7 @@ int32_t pc_scanner_app(void* arg) {
     view_port_input_callback_set(vp, input_cb, app);
     gui_add_framebuffer_callback(gui, screen_cb, app);
     gui_add_view_port(gui, vp, GuiLayerFullscreen);
+    app->pc.h12 = locale_get_time_format() == LocaleTimeFormat12h;
     uint8_t light = 2;
     set_light(notify, &light, app->pc.set[SetLight]);
 
@@ -426,6 +434,7 @@ int32_t pc_scanner_app(void* arg) {
                         (drive_pull(&app->pc) || drive_jolting(&app->pc) || drive_shift(&app->pc)) ? 10 :
                         app->pc.drive.state == DriveOn          ? 15 :
                         watched                                 ? 8 :
+                        app->pc.saver && !saver_dark(&app->pc)  ? 50 :
                                                                   FRAME_MS;
         bool got_key = furi_message_queue_get(app->queue, &e, wait) == FuriStatusOk;
         uint32_t now = furi_get_tick();
@@ -450,6 +459,7 @@ int32_t pc_scanner_app(void* arg) {
         if(got_key) running = handle_key(p, &e);
         bool was_lit = drive_flash(p);
         drive_tick(p, now);
+        saver_tick(p);
         uint32_t valid = p->valid, drives = p->drive.count;
         bool usb_reading = take_lines(&app->usb, p);
         // Drive readings come too fast to answer each one
@@ -538,7 +548,7 @@ int32_t pc_scanner_app(void* arg) {
         bool red = (warning && p->set[SetRed]) || (p->live && drive_flash(p));
         bool ping = (p->game.ping && p->live) || p->low_ping;
         if(ping) p->game.ping = p->low_ping = false;
-        uint8_t want_light = p->set[SetLight];
+        uint8_t want_light = saver_dark(p) ? 3 : p->set[SetLight];
         // Either "nothing to do" or a request like "DO,2,1234*5C"
         char reply[64];
         int reply_len;
@@ -610,7 +620,7 @@ int32_t pc_scanner_app(void* arg) {
         if(red != was_red)
             notification_message(notify, red ? &sequence_set_only_red_255 : &sequence_reset_red);
         was_red = red;
-        if(step || got_key || pressed || drove || shook || blinked) view_port_update(vp);
+        if(step || got_key || pressed || drove || shook || blinked || p->saver) view_port_update(vp);
     }
 
     notification_message(notify, &sequence_reset_red);

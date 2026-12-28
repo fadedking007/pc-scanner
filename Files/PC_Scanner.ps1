@@ -16,6 +16,8 @@
 # leaving a game, because the Roblox app can be open without a game. It only asks Windows for the program's file name, and never
 # touches the game itself.
 #
+# Screen saver: it asks Windows how many seconds ago the mouse or keyboard was used, never what was typed.
+#
 # BeamNG: while BeamNG.drive is open, this listens for the PC Scanner Dash mod on this PC only
 # (127.0.0.1, port 4444) and passes what it says on to the Flipper. Without the mod, the game's own
 # OutGauge works too, but it has no check engine light, car names, resets and so on. Each drive is also written to BeamNG_drives.txt in
@@ -33,7 +35,7 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '4.9'
+$version = '5.0'
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
 # Only one copy at a time
@@ -740,6 +742,16 @@ public static class FrontWindow {
     [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, int process);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageNameW(IntPtr handle, uint flags, StringBuilder name, ref int size);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+    [StructLayout(LayoutKind.Sequential)] struct LastInput { public uint Size; public uint Time; }
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput info);
+    [DllImport("kernel32.dll")] static extern uint GetTickCount();
+    // Seconds since the mouse or keyboard was last used. Windows only gives the time, not what was pressed.
+    public static int IdleSeconds() {
+        LastInput info = new LastInput();
+        info.Size = 8;
+        if (!GetLastInputInfo(ref info)) return -1;
+        return (int)(unchecked(GetTickCount() - info.Time) / 1000);
+    }
     public static int Id() {
         int process = 0;
         GetWindowThreadProcessId(GetForegroundWindow(), out process);
@@ -1310,6 +1322,18 @@ function Pause-For([int]$ms) {
     } while ($w.ElapsedMilliseconds -lt $ms)
 }
 
+# For the screen saver on the Flipper: how long nobody has touched this PC. Goes along every five seconds,
+# and right away when someone is back.
+$script:idleSent = 0
+function Get-Idle { if ($gameReady) { return [FrontWindow]::IdleSeconds() } return -1 }
+
+function Get-IdleLine([int]$tick) {
+    $idle = Get-Idle
+    if ($idle -lt 0 -or ($tick % 5 -and -not ($idle -lt 5 -and $script:idleSent -ge 5))) { return $null }
+    $script:idleSent = $idle
+    return "V,$([math]::Min($idle, 999999))"
+}
+
 # ---------- main loop ----------
 
 Write-Host 'PC SCANNER for Flipper Zero' -ForegroundColor Yellow
@@ -1411,6 +1435,8 @@ while (-not $script:stop) {
     if ($tick % 15 -eq 0 -and ($tick -eq 0 -or -not $driving)) {
         $lines = @(('H,' + (Clean $cs.Name 20)), ('C,' + (Clean $cpuInfo.Name 26)), ('G,' + (Clean $card.Name 26))) + $lines
     }
+    $idleLine = Get-IdleLine $tick
+    if ($idleLine) { $lines += $idleLine }
     # Game news goes every 5 seconds, or right away when something changes
     $news = "$($script:game.Id) $($script:game.Active) $($script:gauge) $($script:gaugeBusy) $driving"
     if ($tick % 5 -eq 0 -or $script:recap -or $news -ne $newsWas) {

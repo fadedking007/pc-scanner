@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "4.9"
+#define APP_VERSION "5.0"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -98,8 +98,11 @@ typedef enum {
     SetCrash, // shake the dashboard after a crash
     SetPlace, // show the coordinates on the mini map
     SetLimit, // show the speed limit
+    SetSaver, // which screen saver, or 0 for none
+    SetSaverAfter,
     SetCount,
     SetTest = SetCount, // a button at the end of the list, not a setting
+    SetShow, // also a button: the screen saver right now
     SetRows,
     SetNone, // no such row
 } Setting;
@@ -285,6 +288,13 @@ typedef struct {
     float needle[2];
     uint8_t set[SetCount]; // which choice is picked for each setting
     uint8_t set_sel;
+    bool saver; // the screen saver is on
+    bool eat; // the button that ended it is still held down, and does nothing else
+    bool h12; // 1 to 12 on the clock
+    uint32_t used, saver_from; // when a button was last pressed, and when the saver came on
+    bool saver_kept; // started by hand, so using the PC doesn't end it
+    bool idle_known;
+    uint32_t idle, idle_when; // seconds since someone used the PC, and when it said so
     uint8_t folder; // the open one on the settings page, or 0 for the list of folders
     uint32_t touched; // frame of the last button press
     // Warnings
@@ -332,6 +342,16 @@ Setting pc_row(uint8_t folder, uint8_t row);
 void pc_open(Pc* p);
 // The back button. Returns false if there's no folder to leave.
 bool pc_close(Pc* p);
+
+// The screen saver. Call saver_tick all the time, and saver_key for every button. It returns true if
+// the button was only for waking up.
+#define SAVERS 5
+void saver_start(Pc* p);
+void saver_tick(Pc* p);
+bool saver_key(Pc* p, bool press, bool release);
+// True once it's time to switch the backlight off
+bool saver_dark(const Pc* p);
+void saver_draw(Canvas* c, const Pc* p);
 void pc_boot_end(Pc* p);
 // Moves a setting to its next choice
 void pc_next(Pc* p, Setting s);
