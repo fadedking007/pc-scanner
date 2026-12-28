@@ -130,6 +130,8 @@ void extra_line(Pc* p, const char* s) {
     }
     d->lamps = v[0];
     d->codes = v[1];
+    // After a reset or a repair, the same thing breaking again counts as new
+    d->cleared &= v[1];
     d->metric = v[2];
     d->redline = v[3] < 1000 || v[3] > 25000 ? 0 : v[3];
     d->extra = true;
@@ -142,6 +144,18 @@ void extra_line(Pc* p, const char* s) {
         d->run = RunNone;
         d->sprint = d->quarter = 0;
     }
+}
+
+int32_t drive_codes(const Pc* p) {
+    const Drive* d = &p->drive;
+    bool quiet = d->cleared_until > p->now && d->cleared_until - p->now <= CAR_SECS;
+    return quiet ? d->codes & ~d->cleared : d->codes;
+}
+
+void drive_clear(Pc* p) {
+    p->drive.cleared = p->drive.codes;
+    p->drive.cleared_until = p->now + CAR_SECS;
+    p->cleared_frame = p->frame;
 }
 
 // "T,number,seconds,meters,top,resets,crashes,jump ms,cars,record" sums up the whole session, and
@@ -291,14 +305,17 @@ void link_draw(Canvas* c, const Pc* p, int x, int y) {
 }
 
 // All the lights that are on, side by side
-static void lamps(Canvas* c, const Drive* d, int x, int y) {
+static void lamps(Canvas* c, const Pc* p, int x, int y) {
+    const Drive* d = &p->drive;
+    // Clearing the codes turns the engine light off too
+    bool cleared = d->codes && !drive_codes(p);
     int32_t l = d->v[DLights];
     const struct {
         bool on;
         const Lamp* icon;
         const char* name;
     } all[] = {
-        {d->lamps & LAMP_ENGINE, &icon_engine, NULL},
+        {(d->lamps & LAMP_ENGINE) && !cleared, &icon_engine, NULL},
         {l & LIGHT_OIL, &icon_oil, NULL},
         {l & LIGHT_BATTERY, &icon_battery, NULL},
         {(d->lamps & LAMP_FUEL) || d->v[DFuel] < 10, &icon_fuel, NULL},
@@ -338,7 +355,7 @@ static void view_race(Canvas* c, const Pc* p) {
     snprintf(s, sizeof(s), "%ld", (long)d->v[DRpm]);
     right(c, 128, 39, s);
     right(c, 128, 48, "rpm");
-    lamps(c, d, 8, 55);
+    lamps(c, p, 8, 55);
     if(drive_shift(p)) { // over the little lights, but only for a moment
         shift_box(c, 0, 53, 128, 11);
         return;
@@ -455,22 +472,28 @@ static void view_codes(Canvas* c, const Pc* p) {
     title(c, "CAR CODES");
     int n = 0;
     for(size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++) {
-        if(!(d->codes >> i & 1)) continue;
-        if(n++ >= 5) continue;
+        if(!(drive_codes(p) >> i & 1)) continue;
+        if(n++ >= 4) continue;
         int y = 2 + n * 10;
         canvas_draw_str(c, 1, y + 8, all[i].code);
         canvas_draw_str(c, 35, y + 8, all[i].text);
     }
     if(n) {
-        snprintf(s, sizeof(s), n > 5 ? "%d (+%d)" : "%d", n, n - 5);
+        snprintf(s, sizeof(s), n > 4 ? "%d (+%d)" : "%d", n, n - 4);
         canvas_set_color(c, ColorWhite);
         right(c, 115, 9, s);
         canvas_set_color(c, ColorBlack);
+        right(c, 126, 62, "Hold OK to clear");
         return;
     }
     canvas_set_font(c, FontPrimary);
-    mid(c, 64, 32, d->extra ? "No codes" : "Needs the BeamNG mod");
+    mid(c, 64, 32, !d->extra ? "Needs the BeamNG mod" : d->codes ? "Codes cleared" : "No codes");
     canvas_set_font(c, FontSecondary);
+    if(d->codes) {
+        mid(c, 64, 46, "They come back in 2 minutes");
+        mid(c, 64, 56, "unless you fix your car");
+        return;
+    }
     mid(c, 64, 46, d->extra ? (d->lamps & LAMP_ENGINE ? "But the engine light is on" : "Your car is healthy") :
                               "PC Scanner Dash");
 }

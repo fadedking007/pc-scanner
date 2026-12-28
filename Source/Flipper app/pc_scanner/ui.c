@@ -396,9 +396,9 @@ static void page_game(Canvas* c, const Pc* p) {
 }
 
 static void page_codes(Canvas* c, const Pc* p) {
-    Code codes[13];
+    Code codes[CODES];
     char t[40];
-    uint8_t n = pc_codes(p, codes, 13);
+    uint8_t n = pc_codes(p, codes, CODES);
     header(c, p, "CODES");
     if(!n) {
         canvas_draw_circle(c, 64, 29, 12);
@@ -408,9 +408,14 @@ static void page_codes(Canvas* c, const Pc* p) {
             canvas_draw_line(c, 62, 32 + k, 70, 23 + k);
         }
         canvas_set_font(c, FontPrimary);
-        mid(c, 64, 53, "No codes found");
+        uint8_t cleared = pc_cleared(p);
+        mid(c, 64, 53, cleared ? "All cleared" : "No codes found");
         canvas_set_font(c, FontSecondary);
-        mid(c, 64, 62, "Your PC looks healthy");
+        if(cleared) {
+            snprintf(t, sizeof(t), "Hold OK to bring back %u", cleared);
+            mid(c, 64, 62, t);
+        } else
+            mid(c, 64, 62, "Your PC looks healthy");
         return;
     }
     int sel = p->sel < n ? p->sel : n - 1;
@@ -433,8 +438,13 @@ static void page_codes(Canvas* c, const Pc* p) {
         canvas_set_color(c, ColorBlack);
     }
     snprintf(t, sizeof(t), "%d of %u", sel + 1, n);
-    canvas_draw_str(c, 1, 63, t);
-    ok_hint(c, 63, "fix");
+    canvas_draw_str(c, 1, 62, t);
+    // Says so for three seconds after clearing one
+    if(p->cleared_frame && p->frame - p->cleared_frame < 30)
+        mid(c, 64, 62, "Cleared!");
+    else
+        mid(c, 64, 62, "Hold: clear");
+    ok_hint(c, 62, "fix");
 }
 
 static void job_box(Canvas* c, const Pc* p) {
@@ -518,6 +528,7 @@ static const char* set_value(const Pc* p, int s, char* t, size_t n) {
     static const char* const light[] = {"Always on", "Dim", "Auto off"};
     static const char* const temps[] = {"F and C", "F", "C"};
     static const char* const flip[] = {"Off", "5 sec", "10 sec"};
+    static const char* const back[] = {"In 1 hour", "In 4 hours", "In a day", "In a week"};
     static const char* const speeds[] = {"Like the game", "mph", "km/h"};
     if(s == SetTest) return "Try it";
     uint8_t v = p->set[s];
@@ -525,6 +536,7 @@ static const char* set_value(const Pc* p, int s, char* t, size_t n) {
     if(s == SetTemps) return temps[v];
     if(s == SetFlip) return flip[v];
     if(s == SetSpeed) return speeds[v];
+    if(s == SetReturn) return back[v];
     if(s < SetCpuTemp || s >= SetBoot) return v ? "On" : "Off";
     int limit = pc_limit(p, s - SetCpuTemp);
     if(!limit) return "Off";
@@ -536,7 +548,7 @@ static const char* set_value(const Pc* p, int s, char* t, size_t n) {
 static void page_settings(Canvas* c, const Pc* p) {
     static const char* const names[SetRows] = {
         "Backlight", "Dark screen", "Temps in", "Auto-flip", "WARNINGS", "- Buzz", "- Flash", "- Message",
-        "- Red light", "- CPU temp", "- GPU temp", "- CPU use", "- GPU use", "Boot screen", "Game mode", "Speed in", "Shift light", "Test warning"};
+        "- Red light", "- CPU temp", "- GPU temp", "- CPU use", "- GPU use", "Boot screen", "Game mode", "Speed in", "Shift light", "Codes return", "Test warning"};
     char t[40];
     header(c, p, "SETTINGS");
     int top = p->set_sel < 2 ? 0 : p->set_sel - 2;

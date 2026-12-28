@@ -213,8 +213,8 @@ bool pc_parse(Pc* p, char* line) {
     return true;
 }
 
-static const uint8_t set_default[SetCount] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 3, 3, 3, 3, 1, 1, 0, 1};
-static const uint8_t set_choices[SetCount] = {3, 2, 3, 3, 2, 2, 2, 2, 2, 6, 6, 5, 5, 2, 2, 3, 2};
+static const uint8_t set_default[SetCount] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 3, 3, 3, 3, 1, 1, 0, 1, 2};
+static const uint8_t set_choices[SetCount] = {3, 2, 3, 3, 2, 2, 2, 2, 2, 6, 6, 5, 5, 2, 2, 3, 2, 4};
 
 void pc_defaults(Pc* p) {
     memcpy(p->set, set_default, sizeof(p->set));
@@ -235,7 +235,7 @@ static void warn_reset(Pc* p) {
 
 Setting pc_row(uint8_t row) {
     static const uint8_t rows[SetRows] = {
-        SetLight, SetDark, SetTemps, SetFlip, SetBoot, SetGame, SetSpeed, SetShift, SetWarn, SetBuzz, SetFlash, SetMessage,
+        SetLight, SetDark, SetTemps, SetFlip, SetBoot, SetGame, SetSpeed, SetShift, SetReturn, SetWarn, SetBuzz, SetFlash, SetMessage,
         SetRed, SetCpuTemp, SetGpuTemp, SetCpuUse, SetGpuUse, SetTest};
     return rows[row < SetRows ? row : 0];
 }
@@ -345,29 +345,59 @@ const char* pc_fix_text(Fix fix) {
     return text[fix];
 }
 
-uint8_t pc_codes(const Pc* p, Code* out, uint8_t max) {
+static bool is_quiet(const Pc* p, uint8_t id) {
+    uint32_t until = p->quiet[id];
+    // Far in the future means the clock was changed, so don't trust it
+    return until > p->now && until - p->now <= 8 * 86400;
+}
+
+void pc_clear(Pc* p, const Code* code) {
+    static const uint32_t secs[] = {3600, 4 * 3600, 86400, 7 * 86400};
+    uint32_t t = secs[p->set[SetReturn]];
+    if(code->bad && t > SERIOUS_SECS) t = SERIOUS_SECS;
+    p->quiet[code->id] = p->now + t;
+    p->cleared_frame = p->frame;
+}
+
+void pc_unclear(Pc* p) {
+    memset(p->quiet, 0, sizeof(p->quiet));
+}
+
+static uint8_t list_codes(const Pc* p, Code* out, uint8_t max, bool cleared) {
     const int32_t* v = p->v;
     const struct {
         bool on;
         Code code;
-    } all[] = {
-        {v[VCpuTemp] >= 95, {"P0217", "CPU overheating", true, FixPower}},
-        {v[VCpuTemp] >= 85 && v[VCpuTemp] < 95, {"P0218", "CPU running hot", false, FixPower}},
-        {v[VGpuTemp] >= 90, {"P0317", "GPU overheating", true, FixTasks}},
-        {v[VGpuTemp] >= 82 && v[VGpuTemp] < 90, {"P0318", "GPU running hot", false, FixTasks}},
-        {v[VCpu] >= 95, {"P0101", "CPU maxed out", false, FixTasks}},
-        {v[VRam] >= 95, {"P0402", "Memory full", true, FixTasks}},
-        {v[VRam] >= 85 && v[VRam] < 95, {"P0401", "Memory getting full", false, FixTasks}},
+    } all[CODES] = {
+        {v[VCpuTemp] >= 95, {"P0217", "CPU overheating", true, FixPower, 0}},
+        {v[VCpuTemp] >= 85 && v[VCpuTemp] < 95, {"P0218", "CPU running hot", false, FixPower, 0}},
+        {v[VGpuTemp] >= 90, {"P0317", "GPU overheating", true, FixTasks, 0}},
+        {v[VGpuTemp] >= 82 && v[VGpuTemp] < 90, {"P0318", "GPU running hot", false, FixTasks, 0}},
+        {v[VCpu] >= 95, {"P0101", "CPU maxed out", false, FixTasks, 0}},
+        {v[VRam] >= 95, {"P0402", "Memory full", true, FixTasks, 0}},
+        {v[VRam] >= 85 && v[VRam] < 95, {"P0401", "Memory getting full", false, FixTasks, 0}},
         {v[VVramTotal] > 0 && v[VVramUsed] * 100 >= v[VVramTotal] * 95,
-         {"P0403", "GPU memory full", false, FixTasks}},
-        {v[VDiskFull] >= 95, {"P0502", "Drive C almost full", true, FixStorage}},
-        {v[VDiskFull] >= 88 && v[VDiskFull] < 95, {"P0501", "Drive C filling up", false, FixStorage}},
-        {v[VDiskBusy] >= 95, {"P0503", "Disk maxed out", false, FixTasks}},
-        {v[VUptime] >= 14 * 1440, {"P0601", "Restart is overdue", false, FixRestart}},
-        {v[VBattery] >= 0 && v[VBattery] <= 15, {"P0701", "Laptop battery low", true, FixBattery}},
+         {"P0403", "GPU memory full", false, FixTasks, 0}},
+        {v[VDiskFull] >= 95, {"P0502", "Drive C almost full", true, FixStorage, 0}},
+        {v[VDiskFull] >= 88 && v[VDiskFull] < 95, {"P0501", "Drive C filling up", false, FixStorage, 0}},
+        {v[VDiskBusy] >= 95, {"P0503", "Disk maxed out", false, FixTasks, 0}},
+        {v[VUptime] >= 14 * 1440, {"P0601", "Restart is overdue", false, FixRestart, 0}},
+        {v[VBattery] >= 0 && v[VBattery] <= 15, {"P0701", "Laptop battery low", true, FixBattery, 0}},
     };
     uint8_t n = 0;
-    for(size_t i = 0; i < sizeof(all) / sizeof(all[0]) && n < max; i++)
-        if(all[i].on) out[n++] = all[i].code;
+    for(uint8_t i = 0; i < CODES && n < max; i++) {
+        if(!all[i].on || is_quiet(p, i) != cleared) continue;
+        out[n] = all[i].code;
+        out[n++].id = i;
+    }
     return n;
+}
+
+uint8_t pc_codes(const Pc* p, Code* out, uint8_t max) {
+    return list_codes(p, out, max, false);
+}
+
+uint8_t pc_cleared(const Pc* p) {
+    Code codes[CODES];
+    return list_codes(p, codes, CODES, true);
 }

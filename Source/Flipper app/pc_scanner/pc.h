@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "3.1"
+#define APP_VERSION "3.2"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -16,6 +16,9 @@
 #define DRIVE_VIEWS 5
 #define TRIP_CARS 6
 #define HIST 104
+#define CODES 13
+#define SERIOUS_SECS 3600 // a serious code never stays away longer than this
+#define CAR_SECS 120
 #define NONE (-1) // the PC couldn't read this one
 
 // Order of the numbers in an "S" line. Must match the PC programs.
@@ -81,6 +84,7 @@ typedef enum {
     SetGame, // show games and BeamNG by themselves
     SetSpeed,
     SetShift,
+    SetReturn, // how long a cleared code stays away
     SetCount,
     SetTest = SetCount, // a button at the end of the list, not a setting
     SetRows,
@@ -155,6 +159,8 @@ typedef struct {
     bool extra, metric;
     int32_t lamps, codes;
     int32_t redline; // 0 if the game didn't say
+    int32_t cleared; // codes that were cleared, one bit each
+    uint32_t cleared_until;
     char car[24];
 } Drive;
 
@@ -219,6 +225,9 @@ typedef struct {
     uint16_t job_id;
     uint32_t job_frame;
     uint32_t frame;
+    uint32_t now; // the clock, in seconds
+    uint32_t quiet[CODES]; // when each cleared code may come back
+    uint32_t cleared_frame; // when one was last cleared, for the message
     float needle[2];
     uint8_t set[SetCount]; // which choice is picked for each setting
     uint8_t set_sel;
@@ -239,6 +248,7 @@ typedef struct {
     const char* text;
     bool bad;
     Fix fix;
+    uint8_t id;
 } Code;
 
 void pc_init(Pc* p);
@@ -270,6 +280,13 @@ void pc_check(Pc* p);
 void pc_warn_test(Pc* p);
 bool pc_flashing(const Pc* p);
 uint8_t pc_codes(const Pc* p, Code* out, uint8_t max);
+// Hides a code for a while, like clearing it with a scanner. It's back later if it isn't fixed.
+void pc_clear(Pc* p, const Code* code);
+void pc_unclear(Pc* p);
+// How many codes would be showing if they hadn't been cleared
+uint8_t pc_cleared(const Pc* p);
+int32_t drive_codes(const Pc* p);
+void drive_clear(Pc* p);
 void pc_draw(Canvas* c, const Pc* p);
 float pc_sine(float a);
 void drive_reset(Drive* d);

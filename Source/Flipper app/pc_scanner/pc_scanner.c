@@ -7,6 +7,7 @@
 #include <furi_hal_bt.h>
 #include <furi_hal_info.h>
 #include <furi_hal_random.h>
+#include <furi_hal_rtc.h>
 #include <furi_hal_usb.h>
 #include <furi_hal_usb_cdc.h>
 #include <gui/gui.h>
@@ -28,9 +29,11 @@
 #define OLD_FILE APP_DATA_PATH("previous.fap")
 #define SETTINGS_PATH APP_DATA_PATH("settings.bin")
 #define SETTINGS_MAGIC 0x5C
-#define SETTINGS_VERSION 3
+#define SETTINGS_VERSION 4
 #define SETTINGS_V1_SIZE 13 // before the start-up screen was added
 #define SETTINGS_V2_SIZE 14 // before game mode was added
+#define SETTINGS_V3_SIZE 17 // before codes could be cleared
+#define CLEARED_PATH APP_DATA_PATH("cleared.bin")
 
 static const NotificationMessage message_dim_on = {
     .type = NotificationMessageTypeLedDisplayBacklightEnforceOn,
@@ -223,6 +226,21 @@ static bool handle_key(Pc* p, const InputEvent* e) {
         p->job = JobIdle;
         return true;
     }
+    if(e->type == InputTypeLong && e->key == InputKeyOk && p->live) {
+        if(p->page == PAGE_DRIVE && p->drive.view == 3) {
+            if(drive_codes(p)) drive_clear(p);
+        } else if(p->page == PAGE_CODES) {
+            Code codes[CODES];
+            uint8_t n = pc_codes(p, codes, CODES);
+            if(n) {
+                if(p->sel >= n) p->sel = n - 1;
+                pc_clear(p, &codes[p->sel]);
+                if(p->sel) p->sel--;
+            } else
+                pc_unclear(p);
+        }
+        return true;
+    }
     if(e->type != InputTypeShort && e->type != InputTypeRepeat) return true;
     switch(e->key) {
     case InputKeyRight:
@@ -244,15 +262,15 @@ static bool handle_key(Pc* p, const InputEvent* e) {
         if(p->page == PAGE_DRIVE) p->drive.view = (p->drive.view + 1) % DRIVE_VIEWS;
         if(p->page == PAGE_GAME && p->game.sheet + 1 < recap_sheets(p)) p->game.sheet++;
         if(p->page == PAGE_CODES) {
-            Code codes[13];
-            if(p->sel + 1 < pc_codes(p, codes, 13)) p->sel++;
+            Code codes[CODES];
+            if(p->sel + 1 < pc_codes(p, codes, CODES)) p->sel++;
         }
         break;
     case InputKeyOk:
         if(e->type != InputTypeShort || !p->live) break;
         if(p->page == PAGE_CODES) {
-            Code codes[13];
-            uint8_t n = pc_codes(p, codes, 13);
+            Code codes[CODES];
+            uint8_t n = pc_codes(p, codes, CODES);
             if(n) {
                 if(p->sel >= n) p->sel = n - 1;
                 p->fix = codes[p->sel].fix;
@@ -264,7 +282,7 @@ static bool handle_key(Pc* p, const InputEvent* e) {
             else
                 pc_next(p, pc_row(p->set_sel));
         } else if(p->page == PAGE_DRIVE) {
-            drive_reset(&p->drive);
+            if(p->drive.view != 3) drive_reset(&p->drive); // OK is for the codes on that one
         } else if(p->page == PAGE_GAME) {
             if(p->game.recap) game_leave(p);
         } else if(p->page == PAGE_QUIT) {
@@ -317,12 +335,19 @@ int32_t pc_scanner_app(void* arg) {
     memcpy(saved, app->pc.set, sizeof(saved));
     if((saved_struct_load(
             SETTINGS_PATH, saved, sizeof(saved), SETTINGS_MAGIC, SETTINGS_VERSION) ||
+        saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V3_SIZE, SETTINGS_MAGIC, 3) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V2_SIZE, SETTINGS_MAGIC, 2) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V1_SIZE, SETTINGS_MAGIC, 1)) &&
        pc_settings_ok(saved))
         memcpy(app->pc.set, saved, sizeof(saved));
     else
         memcpy(saved, app->pc.set, sizeof(saved));
+    // Cleared codes stay cleared when the app is closed
+    uint32_t quiet[CODES];
+    if(saved_struct_load(CLEARED_PATH, quiet, sizeof(quiet), SETTINGS_MAGIC, 1))
+        memcpy(app->pc.quiet, quiet, sizeof(quiet));
+    memcpy(quiet, app->pc.quiet, sizeof(quiet));
+    app->pc.now = furi_hal_rtc_get_timestamp();
     app->mutex = furi_mutex_alloc(FuriMutexTypeNormal);
     app->screen_mutex = furi_mutex_alloc(FuriMutexTypeNormal);
     app->queue = furi_message_queue_alloc(8, sizeof(InputEvent));
@@ -393,6 +418,7 @@ int32_t pc_scanner_app(void* arg) {
 
         furi_mutex_acquire(app->mutex, FuriWaitForever);
         Pc* p = &app->pc;
+        if(step) p->now = furi_hal_rtc_get_timestamp();
         if(got_key) running = handle_key(p, &e);
         uint32_t valid = p->valid, drives = p->drive.count;
         bool usb_reading = take_lines(&app->usb, p);
@@ -550,6 +576,8 @@ int32_t pc_scanner_app(void* arg) {
 
     notification_message(notify, &sequence_reset_red);
     set_light(notify, &light, 2);
+    if(memcmp(quiet, app->pc.quiet, sizeof(quiet)) != 0)
+        saved_struct_save(CLEARED_PATH, app->pc.quiet, sizeof(quiet), SETTINGS_MAGIC, 1);
     if(memcmp(saved, app->pc.set, sizeof(saved)) != 0)
         saved_struct_save(
             SETTINGS_PATH, app->pc.set, sizeof(saved), SETTINGS_MAGIC, SETTINGS_VERSION);
