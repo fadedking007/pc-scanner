@@ -112,7 +112,9 @@ static void header(Canvas* c, const Pc* p, const char* title) {
     canvas_draw_box(c, 0, 0, 128, 11);
     canvas_set_color(c, ColorWhite);
     canvas_set_font(c, FontPrimary);
-    canvas_draw_str(c, 3, 9, title);
+    // While playing, a warning is only a few letters up here
+    const char* tip = pc_tip(p);
+    canvas_draw_str(c, 3, 9, tip ? tip : title);
     // page dots
     int shown = 0;
     for(int i = PAGES - 1; i >= 0; i--) {
@@ -351,15 +353,17 @@ static void page_game(Canvas* c, const Pc* p) {
     bool more = !g->on && g->recap && sheets > 1;
     header(c, p, g->on || !g->recap ? (p->battery == NONE ? "GAME MODE" : "GAMING") : "GG!");
     if(more) {
-        // "1/3" in the title, and arrows to show there's more
-        canvas_set_color(c, ColorWhite);
-        snprintf(t, sizeof(t), "%d/%d", sheet + 1, sheets);
-        canvas_draw_str(c, 26, 9, t);
-        for(int i = 0; i < 3; i++) {
-            if(sheet) canvas_draw_line(c, 50 - i, 3 + i, 50 + i, 3 + i);
-            if(sheet + 1 < sheets) canvas_draw_line(c, 58 - i, 7 - i, 58 + i, 7 - i);
+        if(!pc_tip(p)) {
+            // "1/3" in the title, and arrows to show there's more
+            canvas_set_color(c, ColorWhite);
+            snprintf(t, sizeof(t), "%d/%d", sheet + 1, sheets);
+            canvas_draw_str(c, 26, 9, t);
+            for(int i = 0; i < 3; i++) {
+                if(sheet) canvas_draw_line(c, 50 - i, 3 + i, 50 + i, 3 + i);
+                if(sheet + 1 < sheets) canvas_draw_line(c, 58 - i, 7 - i, 58 + i, 7 - i);
+            }
+            canvas_set_color(c, ColorBlack);
         }
-        canvas_set_color(c, ColorBlack);
         if(sheet + 1 < sheets) { // the last one is about the PC
             trip_draw(c, p, sheet);
             return;
@@ -762,13 +766,13 @@ void pc_draw(Canvas* c, const Pc* p) {
     canvas_set_color(c, ColorBlack);
     if(p->update.state != UpdateOff)
         page_update(c, p);
-    else if(p->low_show)
+    else if(p->low_show && !pc_playing(p))
         page_low(c, p);
     else if(!p->live)
         page_wait(c, p);
     else if(p->booting)
         page_boot(c, p);
-    else if(p->warn && p->set[SetMessage] && p->job == JobIdle)
+    else if(p->warn && p->set[SetMessage] && p->job == JobIdle && !pc_playing(p))
         page_warn(c, p);
     else {
         pages[p->page](c, p);

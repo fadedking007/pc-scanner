@@ -201,7 +201,7 @@ static bool handle_key(Pc* p, const InputEvent* e) {
         }
         return true;
     }
-    if(p->low_show) {
+    if(p->low_show && !pc_playing(p)) {
         if(e->type == InputTypeShort) p->low_show = false;
         return true;
     }
@@ -209,7 +209,7 @@ static bool handle_key(Pc* p, const InputEvent* e) {
         if(e->type == InputTypeShort) pc_boot_end(p);
         return true;
     }
-    if(p->live && p->warn && p->set[SetMessage] && p->job == JobIdle) {
+    if(p->live && p->warn && p->set[SetMessage] && p->job == JobIdle && !pc_playing(p)) {
         if(e->type == InputTypeShort) {
             p->warn = 0;
             p->testing = false;
@@ -505,22 +505,17 @@ int32_t pc_scanner_app(void* arg) {
         }
         // A new warning starts the buzzing again
         uint32_t age = p->frame - p->warn_frame;
-        if(p->testing && age > 60) {
-            p->testing = false;
-            p->warn = 0;
-        }
+        pc_warn_age(p);
         bool warning = p->live && p->warn;
         if(p->warn_frame != warned) {
             warned = p->warn_frame;
             buzzes = 0;
         }
-        bool wake = warning && buzzes == 0 && (p->set[SetFlash] || p->set[SetMessage]);
+        bool wake = warning && buzzes == 0 && !pc_playing(p) && (p->set[SetFlash] || p->set[SetMessage]);
         bool pulse = warning && buzzes < 3 && age >= buzzes * 12u;
         bool buzz = pulse && p->set[SetBuzz];
         if(pulse) buzzes++;
         bool red = (warning && p->set[SetRed]) || (p->live && drive_shift(p));
-        // The battery message goes away by itself, so it can't cover the dashboard for long
-        if(p->low_show && p->frame - p->low_frame > 80) p->low_show = false;
         bool ping = (p->game.ping && p->live) || p->low_ping;
         if(ping) p->game.ping = p->low_ping = false;
         uint8_t want_light = p->set[SetLight];

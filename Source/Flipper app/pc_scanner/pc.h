@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "3.4"
+#define APP_VERSION "3.5"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -284,6 +284,12 @@ int pc_limit(const Pc* p, Warn w);
 void pc_check(Pc* p);
 void pc_warn_test(Pc* p);
 bool pc_flashing(const Pc* p);
+// True from the start of a game until its recap is closed. Nothing may cover the screen then.
+bool pc_playing(const Pc* p);
+// A few letters for the title bar instead of a full warning while playing, or NULL
+const char* pc_tip(const Pc* p);
+// Lets old warnings go. Call it every frame.
+void pc_warn_age(Pc* p);
 uint8_t pc_codes(const Pc* p, Code* out, uint8_t max);
 // Hides a code for a while, like clearing it with a scanner. It's back later if it isn't fixed.
 void pc_clear(Pc* p, const Code* code);

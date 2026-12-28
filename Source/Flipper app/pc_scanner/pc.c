@@ -265,7 +265,7 @@ void pc_battery(Pc* p, int percent, bool plugged) {
 
 // Never in the middle of a game, a warning or anything else
 void pc_offer(Pc* p) {
-    if(!p->offered || !p->live || p->booting || p->warn || p->job != JobIdle || p->game.on || p->game.recap ||
+    if(!p->offered || !p->live || p->booting || p->warn || p->job != JobIdle || pc_playing(p) ||
        p->update.state != UpdateOff)
         return;
     p->offered = false;
@@ -346,7 +346,30 @@ void pc_warn_test(Pc* p) {
 // flashing can trigger seizures.
 bool pc_flashing(const Pc* p) {
     uint32_t age = p->frame - p->warn_frame;
-    return p->warn && p->set[SetFlash] && age < 60 && age % 6 < 3;
+    return p->warn && p->set[SetFlash] && !pc_playing(p) && age < 60 && age % 6 < 3;
+}
+
+bool pc_playing(const Pc* p) {
+    return p->live && (p->game.on || p->game.recap || p->drive.state == DriveOn);
+}
+
+const char* pc_tip(const Pc* p) {
+    static const char* const names[WarnCount] = {"CPU HOT", "GPU HOT", "CPU BUSY", "GPU BUSY"};
+    if(!pc_playing(p)) return NULL;
+    if(p->low_show) return "LOW BATT";
+    if(!p->set[SetMessage] && !p->set[SetFlash]) return NULL;
+    for(int w = 0; w < WarnCount; w++)
+        if(p->warn >> w & 1) return names[w];
+    return NULL;
+}
+
+void pc_warn_age(Pc* p) {
+    // Six seconds. While playing that's all it gets, so it can't fill the screen after the game either.
+    if((p->testing || pc_playing(p)) && p->warn && p->frame - p->warn_frame > 60) {
+        p->testing = false;
+        p->warn = 0;
+    }
+    if(p->low_show && p->frame - p->low_frame > 80) p->low_show = false;
 }
 
 const char* pc_fix_text(Fix fix) {

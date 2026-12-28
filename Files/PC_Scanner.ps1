@@ -33,7 +33,7 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '3.4'
+$version = '3.5'
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
 # Only one copy at a time
@@ -423,6 +423,7 @@ function Read-Version([string]$json) {
 
 # Asks once a day, without making anything else wait
 function Watch-Version {
+    if ($script:game) { return }   # no messages on the PC either while playing
     if ($script:checkTask) {
         if (-not $script:checkTask.IsCompleted) { return }
         $task = $script:checkTask

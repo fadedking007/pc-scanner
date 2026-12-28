@@ -298,6 +298,12 @@ static const Lamp icon_bluetooth = {5, {0x0004, 0x000C, 0x0015, 0x000E, 0x0004, 
 static const Lamp icon_usb = {7, {0x0008, 0x001C, 0x0068, 0x006B, 0x002B, 0x001A, 0x000C, 0x0008, 0x001C}};
 
 void link_draw(Canvas* c, const Pc* p, int x, int y) {
+    // A little "!" takes turns with the icon, so a warning never covers the dashboard
+    if(pc_tip(p) && p->frame % 8 < 4) {
+        canvas_draw_box(c, x + 3, y + 1, 2, 5);
+        canvas_draw_box(c, x + 3, y + 7, 2, 2);
+        return;
+    }
     if(p->wireless)
         icon(c, x + 1, y, &icon_bluetooth);
     else

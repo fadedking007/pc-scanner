@@ -20,7 +20,7 @@ Then open **Apps > USB > PC Scanner** on the Flipper.
 
 **PC readings.** CPU and GPU temperature and use, memory, disk, network, graphs, and "trouble codes" such as *P0217 CPU overheating* with a fix you can start from the Flipper. Hold OK to clear a code, like with a real scanner. If the problem is still there, it comes back later, and serious ones come back within an hour. There are optional warnings that buzz, flash or show a message. Away from the cable, there's also a small battery bar for the Flipper itself, with a warning at 10%.
 
-**Game mode.** It opens by itself once you're really playing, and gives you a recap when you quit. A game that's just open in the background doesn't count, and neither does the Roblox home screen.
+**Game mode.** It opens by itself once you're really playing, and gives you a recap when you quit. A game that's just open in the background doesn't count, and neither does the Roblox home screen. While you play, warnings never cover the screen: you only get a few letters in the title bar or a small blinking "!".
 
 ![Game mode](Pictures/game-mode.png)
 
