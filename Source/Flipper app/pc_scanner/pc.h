@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "3.7"
+#define APP_VERSION "3.8"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -89,6 +89,7 @@ typedef enum {
     SetShift,
     SetReturn, // how long a cleared code stays away
     SetLow, // warn when the Flipper's own battery is low
+    SetShake, // shake the tachometer under hard acceleration
     SetCount,
     SetTest = SetCount, // a button at the end of the list, not a setting
     SetRows,
@@ -167,6 +168,9 @@ typedef struct {
     uint32_t cleared_until[CAR_CODES]; // when each one comes back
     uint8_t code_sel; // the selected one, or CAR_ALL for "Clear all"
     char car[24];
+    int32_t push; // acceleration in cm/s2, smoothed
+    int32_t push_speed;
+    uint32_t push_ms;
 } Drive;
 
 typedef struct {
@@ -313,6 +317,8 @@ float pc_sine(float a);
 void drive_reset(Drive* d);
 bool drive_line(Pc* p, const char* s);
 bool drive_shift(const Pc* p);
+// How hard the car is pulling: 0 (not much) to 3 (very)
+int drive_pull(const Pc* p);
 // A USB or Bluetooth symbol, 7 dots wide and 9 high
 void link_draw(Canvas* c, const Pc* p, int x, int y);
 void drive_draw(Canvas* c, const Pc* p);

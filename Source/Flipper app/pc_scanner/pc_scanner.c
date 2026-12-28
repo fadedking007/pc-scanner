@@ -30,11 +30,12 @@
 #define OLD_FILE APP_DATA_PATH("previous.fap")
 #define SETTINGS_PATH APP_DATA_PATH("settings.bin")
 #define SETTINGS_MAGIC 0x5C
-#define SETTINGS_VERSION 5
+#define SETTINGS_VERSION 6
 #define SETTINGS_V1_SIZE 13 // before the start-up screen was added
 #define SETTINGS_V2_SIZE 14 // before game mode was added
 #define SETTINGS_V3_SIZE 17 // before codes could be cleared
 #define SETTINGS_V4_SIZE 18 // before the battery warning
+#define SETTINGS_V5_SIZE 19 // before the shaking tachometer
 #define CLEARED_PATH APP_DATA_PATH("cleared.bin")
 
 static const NotificationMessage message_dim_on = {
@@ -347,6 +348,7 @@ int32_t pc_scanner_app(void* arg) {
     memcpy(saved, app->pc.set, sizeof(saved));
     if((saved_struct_load(
             SETTINGS_PATH, saved, sizeof(saved), SETTINGS_MAGIC, SETTINGS_VERSION) ||
+        saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V5_SIZE, SETTINGS_MAGIC, 5) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V4_SIZE, SETTINGS_MAGIC, 4) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V3_SIZE, SETTINGS_MAGIC, 3) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V2_SIZE, SETTINGS_MAGIC, 2) ||

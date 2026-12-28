@@ -79,6 +79,34 @@ static void time_run(Pc* p, int32_t was_speed, uint32_t was_ms) {
     }
 }
 
+// Works out the acceleration from the speed. Measured over at least 0.15 s, since the steps between
+// two messages are too small to go by.
+static void feel(Drive* d, bool first) {
+    uint32_t now = d->v[DTime], gap = now - d->push_ms;
+    if(!first && gap < 150) return;
+    int32_t a = first || gap > 1000 ? 0 : (d->v[DSpeed] - d->push_speed) * 1000 / (int32_t)gap;
+    // Hitting something or a reset isn't acceleration
+    if(a > 4000 || a < 0) a = 0;
+    // A long gap means the game was paused, so start over
+    d->push = first || gap > 1000 ? 0 : (d->push + a) / 2;
+    d->push_speed = d->v[DSpeed];
+    d->push_ms = now;
+}
+
+int drive_pull(const Pc* p) {
+    const Drive* d = &p->drive;
+    // Only on the gas, so rolling down a hill doesn't count
+    if(d->state != DriveOn || !p->set[SetShake] || d->v[DGas] < 40) return 0;
+    return d->push >= 850 ? 3 : d->push >= 550 ? 2 : d->push >= 320 ? 1 : 0;
+}
+
+// Where the shake has the tachometer right now, from -size to size. Every message moves it.
+static int shake(const Pc* p, int size, uint32_t which) {
+    if(!size) return 0;
+    uint32_t n = (p->drive.count * 2 + which) * 2654435761u;
+    return (int)((n >> 16) % (size * 2 + 1)) - size;
+}
+
 bool drive_line(Pc* p, const char* s) {
     Drive* d = &p->drive;
     int32_t v[DCount];
@@ -102,6 +130,7 @@ bool drive_line(Pc* p, const char* s) {
     d->count++;
     d->state = DriveOn;
     if(!first) time_run(p, was_speed, was_ms);
+    feel(d, first);
     if(v[DSpeed] > d->top) d->top = v[DSpeed];
     // The game doesn't say where the red line is, so it's learned from the highest revs so far
     if(v[DRpm] > d->revs + 20) {
@@ -400,11 +429,17 @@ static void lamps(Canvas* c, const Pc* p, int x, int y) {
 static void view_race(Canvas* c, const Pc* p) {
     const Drive* d = &p->drive;
     int32_t top = dial_top(d), w = d->v[DRpm] * 126 / top;
+    int pull = drive_pull(p), y = 0;
+    if(pull) { // the bar jumps up and down and its end trembles
+        y = shake(p, 1, 0) + 1;
+        if(pull == 1) y = y > 1;
+        w += shake(p, pull, 1);
+    }
     if(w > 126) w = 126;
-    canvas_draw_frame(c, 0, 0, 128, 11);
+    canvas_draw_frame(c, 0, y, 128, 11);
     for(int x = 0; x < w; x++) // red line in solid, the rest in blocks
-        if(x % 6 != 5 || x * top >= red_from(d) * 126) canvas_draw_line(c, 1 + x, 1, 1 + x, 9);
-    for(int k = 1000; k < top; k += 1000) canvas_draw_line(c, k * 126 / top, 11, k * 126 / top, 13);
+        if(x % 6 != 5 || x * top >= red_from(d) * 126) canvas_draw_line(c, 1 + x, y + 1, 1 + x, y + 9);
+    for(int k = 1000; k < top; k += 1000) canvas_draw_line(c, k * 126 / top, y + 11, k * 126 / top, y + 13);
     gear_box(c, p, 0, 16, 28, 36);
     big_speed(c, p, 101, 17, 19, 34, 5);
     canvas_set_font(c, FontSecondary);
@@ -428,7 +463,9 @@ static int rnd(float v) {
 
 static void view_dial(Canvas* c, const Pc* p) {
     const Drive* d = &p->drive;
-    const int cx = 37, cy = 35, r = 33;
+    // The whole gauge shakes, and the needle a bit more
+    int pull = drive_pull(p), size = (pull + 1) / 2;
+    const int cx = 37 + shake(p, size, 0), cy = 35 + shake(p, size, 1), r = 33;
     const float from = 2.3562f, sweep = 4.7124f; // three quarters of a circle
     int32_t top = dial_top(d);
     int marks = top / 1000, every = marks > 9 ? 2 : 1;
@@ -446,7 +483,8 @@ static void view_dial(Canvas* c, const Pc* p) {
         snprintf(s, sizeof(s), "%d", k);
         if(k % every == 0) mid(c, cx + rnd((r - 9) * ca), cy + rnd((r - 9) * sa) + 4, s);
     }
-    float at = (float)d->v[DRpm] / top;
+    float at = (float)d->v[DRpm] / top + shake(p, pull, 5) * 0.006f;
+    if(at < 0) at = 0;
     float a = from + sweep * (at > 1 ? 1 : at), ca = pc_sine(a + 1.5708f), sa = pc_sine(a);
     int tx = cx + rnd((r - 5) * ca), ty = cy + rnd((r - 5) * sa);
     canvas_draw_line(c, cx, cy, tx, ty);

@@ -214,8 +214,8 @@ bool pc_parse(Pc* p, char* line) {
     return true;
 }
 
-static const uint8_t set_default[SetCount] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 3, 3, 3, 3, 1, 1, 0, 1, 2, 1};
-static const uint8_t set_choices[SetCount] = {3, 2, 3, 3, 2, 2, 2, 2, 2, 6, 6, 5, 5, 2, 2, 3, 2, 4, 2};
+static const uint8_t set_default[SetCount] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 3, 3, 3, 3, 1, 1, 0, 1, 2, 1, 1};
+static const uint8_t set_choices[SetCount] = {3, 2, 3, 3, 2, 2, 2, 2, 2, 6, 6, 5, 5, 2, 2, 3, 2, 4, 2, 2};
 
 void pc_defaults(Pc* p) {
     memcpy(p->set, set_default, sizeof(p->set));
@@ -236,7 +236,7 @@ static void warn_reset(Pc* p) {
 
 Setting pc_row(uint8_t row) {
     static const uint8_t rows[SetRows] = {
-        SetLight, SetDark, SetTemps, SetFlip, SetBoot, SetGame, SetSpeed, SetShift, SetReturn, SetLow, SetWarn, SetBuzz, SetFlash, SetMessage,
+        SetLight, SetDark, SetTemps, SetFlip, SetBoot, SetGame, SetSpeed, SetShift, SetShake, SetReturn, SetLow, SetWarn, SetBuzz, SetFlash, SetMessage,
         SetRed, SetCpuTemp, SetGpuTemp, SetCpuUse, SetGpuUse, SetTest};
     return rows[row < SetRows ? row : 0];
 }
