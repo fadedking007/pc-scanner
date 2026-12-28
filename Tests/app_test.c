@@ -60,7 +60,7 @@ static void drives(void){
  p.set[SetGame]=0;p.page=1;feed(&p,"M,-1,");feed(&p,"M,3,Roblox");CK(p.page==1);
  p.folder=4;p.set_sel=1;p.page=PAGE_SETTINGS;shot(&p,"s1.pbm");}
 static void navs(void){static Pc a;pc_init(&a);a.set[SetBoot]=0;a.frame=50;rd(&a,45,60,60,70,1);feed(&a,"M,5,BeamNG.drive");feed(&a,"N,1");feed(&a,"I,0,0,0,7000,Ibishu Covet");a.page=PAGE_DRIVE;a.drive.view=0;dl(&a,1000,0,4,2200,4000,0);drive_tick(&a,1000);Nav*n=&a.drive.nav;char b[300],s[200];
- CK(sizeof(a.set)==27&&a.set[SetTurns]==1&&a.set[SetRoute]==1&&!nav_state(&a));
+ CK(sizeof(a.set)==27&&a.set[SetTurns]==1&&!a.set[SetRoute]&&!nav_state(&a));feed(&a,"n,2,1,2,500,5,100,1000,0,60,0");CK(nav_state(&a)&&a.drive.view==0);a.set[SetRoute]=1;
  feed(&a,"n,0,0,0,0,0,0,0,0,0,0");CK(a.drive.view==0);feed(&a,"n,3,1,2,500,5,100,1000,0,60,0");CK(a.drive.view==VIEW_MAP&&n->near==500&&!nav_soon(&a)&&!n->ping);
  a.drive.view=0;feed(&a,"n,3,1,2,480,5,100,980,2,60,0");feed(&a,"n,4,3,2,480,5,100,980,2,60,0");CK(a.drive.view==0);
  drive_tick(&a,1500);CK(nav_near(&a)==469);drive_tick(&a,9000);CK(!nav_state(&a));a.drive.state=DriveQuiet;CK(nav_state(&a)==NavNew);a.drive.state=DriveOn;

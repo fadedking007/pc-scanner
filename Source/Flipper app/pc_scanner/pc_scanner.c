@@ -31,7 +31,7 @@
 #define OLD_FILE APP_DATA_PATH("previous.fap")
 #define SETTINGS_PATH APP_DATA_PATH("settings.bin")
 #define SETTINGS_MAGIC 0x5C
-#define SETTINGS_VERSION 10
+#define SETTINGS_VERSION 11
 #define SETTINGS_V1_SIZE 13 // before the start-up screen was added
 #define SETTINGS_V2_SIZE 14 // before game mode was added
 #define SETTINGS_V3_SIZE 17 // before codes could be cleared
@@ -346,6 +346,13 @@ static void ease(float* needle, int32_t target) {
     *needle += ((target < 0 ? 0 : target) - *needle) * 0.35f;
 }
 
+// Version 10 is the same list, but a route opened the map unless that was switched off. Now it's the other way around.
+static bool load_v10(uint8_t* saved) {
+    if(!saved_struct_load(SETTINGS_PATH, saved, SetCount, SETTINGS_MAGIC, 10)) return false;
+    saved[SetRoute] = 0;
+    return true;
+}
+
 int32_t pc_scanner_app(void* arg) {
     UNUSED(arg);
     App* app = malloc(sizeof(App));
@@ -354,6 +361,7 @@ int32_t pc_scanner_app(void* arg) {
     memcpy(saved, app->pc.set, sizeof(saved));
     if((saved_struct_load(
             SETTINGS_PATH, saved, sizeof(saved), SETTINGS_MAGIC, SETTINGS_VERSION) ||
+        load_v10(saved) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V9_SIZE, SETTINGS_MAGIC, 9) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V8_SIZE, SETTINGS_MAGIC, 8) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V7_SIZE, SETTINGS_MAGIC, 7) ||

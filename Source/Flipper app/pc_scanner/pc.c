@@ -243,7 +243,7 @@ bool pc_parse(Pc* p, char* line) {
     return true;
 }
 
-static const uint8_t set_default[SetCount] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 3, 3, 3, 3, 1, 1, 0, 1, 2, 1, 1, 1, 0, 1, 1, 1, 1, 1};
+static const uint8_t set_default[SetCount] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 3, 3, 3, 3, 1, 1, 0, 1, 2, 1, 1, 1, 0, 1, 1, 1, 1, 0};
 static const uint8_t set_choices[SetCount] = {3, 2, 3, 3, 2, 2, 2, 2, 2, 6, 6, 5, 5, 2, 2, 3, 2, 4, 2, 3, 2, 2, 2, SAVERS + 1, 4, 3, 2};
 
 void pc_defaults(Pc* p) {

@@ -68,7 +68,7 @@ Set a destination on BeamNG's own map (press M in the game), like you always do.
 
 ![Navigation](Pictures/navigation.png)
 
-In the settings, under **BeamNG**, **Turn alerts** is for the small sign and the buzz, and **Route opens map** switches to the map when you set a new destination.
+In the settings, under **BeamNG**, **Turn alerts** is for the small sign and the buzz, and **Route opens map** (off at first) switches to the map by itself when you set a new destination.
 
 ### Screen savers
 
