@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "6.4"
+#define APP_VERSION "6.5"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -106,7 +106,7 @@ typedef enum {
     SetBrakeHot, // from how many C a brake is hot
     SetBrakeCritical,
     SetBrakes, // say when one is critical on the other dashboard screens, 2 also buzzes
-    SetLean, // the dashboard leans with the g-forces, and bumps and landings move it
+    SetLean, // the dashboard leans with the g-forces, and bumps and landings move it: 1 low, 2 med, 3 high
     SetCount,
     SetTest = SetCount, // a button at the end of the list, not a setting
     SetShow, // also a button: the screen saver right now

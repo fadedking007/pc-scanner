@@ -178,6 +178,8 @@ static float soft(float g, float half, float most) {
 // down on the gas. Landing pushes it down, and it floats up a bit in the air.
 static void swing(Pc* p, uint32_t gap) {
     Drive* d = &p->drive;
+    static const float levels[] = {0, 0.5f, 1, 1.7f};
+    const float level = levels[p->set[SetLean] & 3];
     float want[2] = {0, 0};
     if(!p->set[SetLean] || gap > 1000) {
         memset(d->lean, 0, sizeof(d->lean));
@@ -191,6 +193,8 @@ static void swing(Pc* p, uint32_t gap) {
         // Every road is a bit bumpy, so small ones don't count
         if(up < -0.35f) want[1] -= soft(up + 0.35f, 1.5f, 10);
         if(up > 0.35f) want[1] -= soft(up - 0.35f, 0.8f, 4);
+        want[0] *= level;
+        want[1] *= level;
     }
     // Small steps, or the spring would get out of hand. It overshoots a little, and that's what feels heavy.
     for(uint32_t left = gap > 200 ? 200 : gap; left;) {
@@ -199,7 +203,7 @@ static void swing(Pc* p, uint32_t gap) {
         for(int i = 0; i < 2; i++) {
             d->push_v[i] += ((want[i] - d->lean[i]) * 266 - d->push_v[i] * 16) * ms / 1000;
             d->lean[i] += d->push_v[i] * ms / 1000;
-            float low = i ? -5 : -6, high = i ? 9 : 6;
+            float low = (i ? -5 : -6) * level, high = (i ? 9 : 6) * level;
             if(d->lean[i] < low) d->lean[i] = low;
             if(d->lean[i] > high) d->lean[i] = high;
         }

@@ -45,7 +45,7 @@ It opens by itself once you're really playing, and gives you a recap when you qu
 
 It shows up by itself while BeamNG is open. Press up and down to switch screens. What you need while driving comes first: tachometer, map, round tachometer, brakes, g-forces, race timer, car info and car codes. It goes around in a circle, so the codes are one press up from the first one.
 
-- **Two tachometers** with speed, gear and warning lights. They shake when you accelerate hard, and get slammed around when you crash. The whole dash also **leans** with the g-forces, to the outside in corners, up on the brakes and back on the gas, and jumps and bumps push it up and down.
+- **Two tachometers** with speed, gear and warning lights. They shake when you accelerate hard, and get slammed around when you crash. The whole dash also **leans** with the g-forces, to the outside in corners, up on the brakes and back on the gas, and jumps and bumps push it up and down. Set **Lean and bumps** to low, med, high or off.
 - **Shift light** set to each car's real redline. It flashes faster as you get closer to the limiter.
 - **Speed limit** of the road you're on. The sign flashes when you're speeding, and stays dark from 20 mph over.
 - **Mini map** of the roads around you. It turns with the car and zooms out as you go faster. You can add coordinates.

@@ -554,6 +554,7 @@ static const char* set_value(const Pc* p, int s, char* t, size_t n) {
         return t;
     }
     if(s == SetTurns || s == SetBrakes) return v == TURNS_BUZZ ? "On + buzz" : v ? "On" : "Off";
+    if(s == SetLean) return v == 3 ? "High" : v == 2 ? "Med" : v ? "Low" : "Off";
     if(s == SetShake) return v == SHAKE_FAST ? "Fast" : v == SHAKE_SLOW ? "Slow" : "Off";
     if(s < SetCpuTemp || s >= SetBoot) return v ? "On" : "Off";
     int limit = pc_limit(p, s - SetCpuTemp);
