@@ -30,7 +30,12 @@ function Get-Shortcuts { foreach ($p in 'Desktop', 'Programs', 'Startup') { Join
 function Stop-Scanner {
     Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
         Where-Object { $_.CommandLine -like '*PC_Scanner.ps1*' } |
-        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        ForEach-Object {
+            # Its graphics card helper has to go too, or that can hold on to the BeamNG port
+            Get-CimInstance Win32_Process -Filter "Name='nvidia-smi.exe' AND ParentProcessId=$($_.ProcessId)" |
+                ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+            Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+        }
     Start-Sleep -Milliseconds 500
 }
 

@@ -33,7 +33,7 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '3.5'
+$version = '3.6'
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
 # Only one copy at a time
@@ -1002,16 +1002,62 @@ function Get-TripLines($t, [int]$number) {
 
 function Test-BeamNG { $script:game -and $script:game.Name -like 'BeamNG*' }
 
+# Windows hands copies of open connections to every program this one starts. So the port could stay
+# taken by a leftover nvidia-smi after this program was closed. This keeps the copy from being made.
+try {
+    Add-Type -Namespace PCScanner -Name Handles -ErrorAction Stop -MemberDefinition '[DllImport("kernel32.dll", SetLastError = true)] public static extern bool SetHandleInformation(IntPtr handle, uint mask, uint flags);'
+} catch { }
+
+function Open-Gauge {
+    $g = New-Object Net.Sockets.UdpClient (New-Object Net.IPEndPoint ([Net.IPAddress]::Loopback), 4444)
+    try { [void][PCScanner.Handles]::SetHandleInformation($g.Client.Handle, 1, 0) } catch { }
+    return $g
+}
+
+# Stops an nvidia-smi that an earlier PC Scanner left behind. Only ones started with this program's own
+# exact question, and only if whatever started them is gone.
+function Clear-Leftovers {
+    $count = 0
+    foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name='nvidia-smi.exe'")) {
+        if ("$($p.CommandLine)" -notlike '*--query-gpu=utilization.gpu,temperature.gpu,power.draw,memory.used,memory.total,fan.speed *--loop=1*') { continue }
+        if ($p.ParentProcessId -eq $PID) { continue }
+        $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($p.ParentProcessId)"
+        if ($parent -and $parent.CreationDate -le $p.CreationDate) { continue }
+        Stop-Process -Id $p.ProcessId -Force
+        $count++
+    }
+    if ($count) { Write-Log "stopped $count leftover nvidia-smi" }
+    return $count
+}
+
+# For the log, so it's clear what to close
+function Get-PortOwner {
+    $owner = @(Get-NetUDPEndpoint -LocalPort 4444)[0].OwningProcess
+    if (-not $owner) { return 'unknown' }
+    $name = (Get-Process -Id $owner).ProcessName
+    if ($name) { return "$name ($owner)" }
+    return "a program that was closed ($owner)"
+}
+
+$script:gaugeRetry = [DateTime]::MinValue
+
 function Update-Gauge {
     if (Test-BeamNG) {
         if ($script:gauge) { return }
         try {
-            $script:gauge = New-Object Net.Sockets.UdpClient (New-Object Net.IPEndPoint ([Net.IPAddress]::Loopback), 4444)
+            try { $script:gauge = Open-Gauge } catch {
+                # Taken. If that's because of a leftover, clear it and try once more
+                if ((Get-Date) -lt $script:gaugeRetry) { throw }
+                $script:gaugeRetry = (Get-Date).AddSeconds(20)
+                if (-not (Clear-Leftovers)) { throw }
+                Pause-For 300
+                $script:gauge = Open-Gauge
+            }
             if ($script:gaugeBusy -or -not $script:driveCount) { Write-Log 'listening for BeamNG' }
             $script:gaugeBusy = $false
             (Get-Process -Id $PID).PriorityClass = 'Normal'   # keep up with the game
         } catch {
-            if (-not $script:gaugeBusy) { Write-Log "can't listen for BeamNG: $_" }
+            if (-not $script:gaugeBusy) { Write-Log "can't listen for BeamNG: $_ | port 4444 belongs to $(Get-PortOwner)" }
             $script:gaugeBusy = $true
         }
     } else {
@@ -1192,6 +1238,8 @@ Write-Host ''
 
 Set-Content -Path $logFile -Value "PC Scanner $version log, PowerShell $($PSVersionTable.PSVersion), $($cs.Name)"
 Write-Log "CPU: $($cpuInfo.Name) | GPUs: $(($cards | ForEach-Object { $_.Name }) -join '; ') | nvidia-smi: $nvidia | game mode: $gameReady | bluetooth ready: $bleReady"
+
+[void](Clear-Leftovers)
 
 $port = $null        # USB connection
 $ble = $null         # Bluetooth connection
