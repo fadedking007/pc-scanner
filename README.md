@@ -1,8 +1,10 @@
 # PC Scanner for Flipper Zero
 
-Like a car's OBD2 reader, but for your PC. Your Flipper shows live temperatures and usage, notices when you start a game, and turns into a working dashboard for BeamNG.drive. It works over USB or Bluetooth.
+Like a car's OBD2 reader, but for your PC. Your Flipper shows live temperatures and usage, notices when you start a game, and turns into a working dashboard for BeamNG.drive, with a tachometer, g-force meter and mini map. It works over USB or Bluetooth.
 
-![PC Scanner](Pictures/pc-scanner.png)
+![A drive in BeamNG: launching, crashing and following the map](Pictures/demo.gif)
+
+**[Download PC-Scanner.zip](https://github.com/fadedking007/pc-scanner/raw/main/PC-Scanner.zip)** · [How to install](#install) · [What it does](#what-it-does) · [Report a problem](https://github.com/fadedking007/pc-scanner/issues)
 
 ## Install
 
@@ -18,29 +20,60 @@ Then open **Apps > USB > PC Scanner** on the Flipper.
 
 ## What it does
 
-**PC readings.** CPU and GPU temperature and use, memory, disk, network, graphs, and "trouble codes" such as *P0217 CPU overheating* with a fix you can start from the Flipper. Hold OK to clear a code, like with a real scanner. If the problem is still there, it comes back later, and serious ones come back within an hour. There are optional warnings that buzz, flash or show a message. Away from the cable, there's also a small battery bar for the Flipper itself, with a warning at 10%.
+### Your PC
 
-**Game mode.** It opens by itself once you're really playing, and gives you a recap when you quit. A game that's just open in the background doesn't count, and neither does the Roblox home screen. While you play, warnings never cover the screen: you only get a few letters in the title bar or a small blinking "!".
+![PC Scanner](Pictures/pc-scanner.png)
+
+- CPU and GPU temperature and use, memory, disk, network, and graphs.
+- **Trouble codes** such as *P0217 CPU overheating*, with a fix you can start from the Flipper. Hold OK to clear a code. If the problem is still there, it comes back later, and serious ones come back within an hour.
+- Optional warnings that buzz, flash or show a message.
+- A battery bar for the Flipper itself when it isn't plugged in, with a warning at 10%.
+
+### Game mode
 
 ![Game mode](Pictures/game-mode.png)
 
-**BeamNG dashboard.** It shows up by itself while BeamNG is open. Speed, gear, revs, a shift light set to each car's real redline that flashes faster as you get closer to the limiter, a tachometer that shakes when you accelerate hard (fast, slow or off) and when you crash, a g-force meter with a graph, the speed limit of the road you're on (it flashes when you're speeding, and stays dark from 20 mph over), a mini map of the roads around you (with coordinates if you turn them on), check engine and other warning lights, codes for what's broken on your car, and 0-60 and quarter mile timers. On the codes screen, up and down go through the list, and holding OK clears the one you picked, or all of them at the bottom. Codes come back after 2 minutes unless you fix the car.
+It opens by itself once you're really playing, and gives you a recap when you quit. A game that's just open in the background doesn't count, and neither does the Roblox home screen. While you play, warnings never cover the screen: you only get a few letters in the title bar or a small blinking "!".
+
+### BeamNG dashboard
 
 ![BeamNG dashboard](Pictures/beamng-dashboard.png)
+
+It shows up by itself while BeamNG is open. Press up and down to switch screens.
+
+- **Two tachometers** with speed, gear and warning lights. They shake when you accelerate hard, and get slammed around when you crash.
+- **Shift light** set to each car's real redline. It flashes faster as you get closer to the limiter.
+- **Speed limit** of the road you're on. The sign flashes when you're speeding, and stays dark from 20 mph over.
+- **Mini map** of the roads around you. It turns with the car and zooms out as you go faster. You can add coordinates.
+- **G-force meter** with a graph and your hardest crash.
+- **Car codes** for what's broken. Clear them one at a time or all at once. They come back after 2 minutes unless you fix the car.
+- **Timers** for 0-60 and the quarter mile.
 
 After you play, you get your top speed, distance, cars used, resets, crashes and longest jump. Every drive is also saved in `%LOCALAPPDATA%\PC Scanner\BeamNG_drives.txt`.
 
 ![After you play](Pictures/after-you-play.png)
 
-**Sensitive to flashing lights?** The shift light flashes 2 to 5 times a second, on the screen and with the red LED. The speed limit sign flashes up to 5 times a second when you're speeding. Turn off **Shift light** and **Speed limit** in the Flipper's settings, under **BeamNG**, and **Crash shake** and **Tach shake** if moving pictures bother you.
+### Screen savers
 
-**Screen saver.** After 10 minutes without touching the mouse or keyboard, the Flipper shows a screen saver, and 5 minutes later the backlight goes off. Pick one of five or turn it off under **Screen** in the settings.
+![Screen savers](Pictures/screen-savers.gif)
+
+After 10 minutes without touching the PC's mouse or keyboard, a screen saver comes on, and 5 minutes later the backlight goes off. There are five to pick from, or turn it off.
+
+### Settings
+
+![Settings](Pictures/settings.png)
+
+Nearly everything can be changed or turned off on the Flipper itself, on the settings page.
+
+> **Sensitive to flashing lights?** The shift light flashes 2 to 5 times a second, on the screen and with the red LED. The speed limit sign flashes up to 5 times a second when you're speeding. Turn off **Shift light** and **Speed limit** in the settings, under **BeamNG**, and **Crash shake** and **Tach shake** if moving pictures bother you.
 
 ## Updates
 
-PC Scanner checks for a new version once a day. When there is one, your Flipper asks if you want it. Say yes and it updates the PC program, the BeamNG mod and the Flipper app, over USB or Bluetooth. To look for one right away, right-click the orange gauge near the clock and pick **Check for updates now**.
+![An update on the Flipper](Pictures/update.gif)
 
-Nothing is installed without asking. To turn the checks off, right-click the gauge and untick **Check by itself every day**.
+PC Scanner checks for a new version once a day. When there is one, your Flipper asks if you want it. Say yes and it updates the PC program, the BeamNG mod and the Flipper app, over USB or Bluetooth, and shows which files changed. Restart BeamNG afterwards if it was open.
+
+To look for one right away, right-click the orange gauge near the clock and pick **Check for updates now**. Nothing is installed without asking. To turn the daily check off, untick **Check by itself every day** in the same menu.
 
 ## What you need
 
@@ -56,9 +89,14 @@ Nothing is installed without asking. To turn the checks off, right-click the gau
 
 The installer checks your firmware and picks the right app. If you test one of these, please say how it went.
 
+## Something not working?
+
+Open an [issue](https://github.com/fadedking007/pc-scanner/issues) and say what happened, which firmware you have and what you were doing. It helps to add `%LOCALAPPDATA%\PC Scanner\PC_Scanner_log.txt`. It has your PC's name in the first line, so take that out if you'd rather not share it.
+
 ## Good to know
 
 - **CPU temperature** comes from Windows, and some PCs only give a rough number or none. For the real sensor, run [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) and PC Scanner uses it by itself.
+- **Speed limits and the mini map** come from the roads that BeamNG's traffic uses. Some dirt paths are missing, and the limits may not match the signs in the game.
 - **Crashes** in the BeamNG recap are a guess, based on sudden jumps in damage.
 - **Car code numbers** are matched to BeamNG's damage by hand. They're for fun, not for fixing a real car.
 
@@ -68,6 +106,7 @@ The installer checks your firmware and picks the right app. If you test one of t
 - The only thing it uses the internet for is updates. It gets them from this GitHub page, checks that the download matches, and always asks first.
 - The Flipper can only ask the PC for seven things: restart, open Storage, Power or Battery settings, open Task Manager, stop the program, or install an update. A restart needs a long press.
 - To notice games, it asks Windows for the file name of the program in front. It never touches the game itself. For Roblox, it also looks in Roblox's own log on your PC for lines about joining and leaving a game.
+- For the screen saver, it asks Windows how many seconds ago the mouse or keyboard was used. It never sees what you type.
 - The BeamNG mod only reads values. It sends them to your own PC, not over the network.
 
 ## What's in here
@@ -79,6 +118,7 @@ The installer checks your firmware and picks the right app. If you test one of t
 | `Extras` | Install just one part, plus the Mac and Linux script |
 | `Files` | What the installer uses |
 | `Source` | The code for the Flipper app and the BeamNG mod |
+| `Tests` | Checks that run before every new version |
 
 ## Build it yourself
 

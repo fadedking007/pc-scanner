@@ -248,31 +248,31 @@ static void page_system(Canvas* c, const Pc* p) {
         "%s/%sGB",
         tenths(a, sizeof(a), p->v[VRamUsed]),
         tenths(b, sizeof(b), p->v[VRamTotal]));
-    right(c, 128, 22, t);
-    canvas_draw_str(c, 1, 32, "Disk");
-    bar(c, 24, 25, 50, 7, p->v[VDiskBusy], p->peak[VDiskBusy]);
+    right(c, 128, 21, t);
+    canvas_draw_str(c, 1, 31, "Disk");
+    bar(c, 24, 24, 50, 7, p->v[VDiskBusy], p->peak[VDiskBusy]);
     snprintf(t, sizeof(t), "%s busy", num(a, sizeof(a), p->v[VDiskBusy], "%"));
-    right(c, 128, 32, t);
-    canvas_draw_str(c, 1, 43, "Used");
-    bar(c, 24, 36, 50, 7, p->v[VDiskFull], NONE);
+    right(c, 128, 31, t);
+    canvas_draw_str(c, 1, 41, "Used");
+    bar(c, 24, 34, 50, 7, p->v[VDiskFull], NONE);
     snprintf(t, sizeof(t), "%s of C:", num(a, sizeof(a), p->v[VDiskFull], "%"));
-    right(c, 128, 43, t);
-    canvas_draw_line(c, 0, 46, 127, 46);
+    right(c, 128, 41, t);
+    canvas_draw_line(c, 0, 44, 127, 44);
     snprintf(t, sizeof(t), "Down %s", speed(a, sizeof(a), p->v[VNetDown]));
-    canvas_draw_str(c, 1, 55, t);
+    canvas_draw_str(c, 1, 53, t);
     snprintf(t, sizeof(t), "Up %s", speed(a, sizeof(a), p->v[VNetUp]));
-    canvas_draw_str(c, 1, 64, t);
+    canvas_draw_str(c, 1, 62, t);
     if(p->v[VCpuMhz] != NONE) {
         snprintf(
             t, sizeof(t), "CPU %ld.%ldGHz", (long)(p->v[VCpuMhz] / 1000), (long)(p->v[VCpuMhz] % 1000 / 100));
-        right(c, 128, 55, t);
+        right(c, 128, 53, t);
     }
     if(p->v[VGpuWatts] != NONE) {
         snprintf(t, sizeof(t), "GPU %ldW", (long)p->v[VGpuWatts]);
-        right(c, 128, 64, t);
+        right(c, 128, 62, t);
     } else if(p->v[VBattery] != NONE) {
         snprintf(t, sizeof(t), "Battery %ld%%", (long)p->v[VBattery]);
-        right(c, 128, 64, t);
+        right(c, 128, 62, t);
     }
 }
 
