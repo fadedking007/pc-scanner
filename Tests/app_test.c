@@ -1,4 +1,5 @@
 #include "pc.h"
+#include <math.h>
 #include <u8g2.h>
 #include <stdio.h>
 #include <string.h>
@@ -33,7 +34,6 @@ bool update_io_begin(void*io){un=0;return 1;}bool update_io_write(void*io,const 
 #include "parts.h"
 #define CK(x) do{if(!(x))printf("FAIL line %d: %s\n",__LINE__,#x);}while(0)
 static void rd(Pc*p,int cu,int ct,int gu,int gt,int n){char b[200];while(n--){sprintf(b,"S,%d,%d,%d,%d,62,99,159,12,71,4300,210,3890,74,31,40,55,1530,88,214",cu,ct,gu,gt);feed(p,b);pc_check(p);p->frame+=10;}}
-#include <math.h>
 static void dl(Pc*p,int ms,int fl,int gear,int sp,int rpm,int lights){char b[200];sprintf(b,"D,%d,%d,%d,%d,%d,65,92,64,101,%d,100,0,0",ms,fl,gear,sp,rpm,lights);feed(p,b);}
 static void drives(void){
  Pc p;pc_init(&p);p.set[SetBoot]=0;feed(&p,"H,GAMING-PC");rd(&p,45,81,97,74,3);p.page=2;
@@ -90,6 +90,18 @@ static void brakes(void){static Pc a;pc_init(&a);a.set[SetBoot]=0;a.frame=50;rd(
  feed(&a,"b,700,300,200,200,0");drive_tick(&a,9000);CK(!brake_alarm(&a));shot(&a,"r7.pbm");feed(&a,"b,700,300,200,200,1");a.battery=NONE;feed(&a,"J,2012");for(int v=0;v<7;v++){a.drive.view=v;sprintf(q,"r1%d.pbm",v);shot(&a,q);}
  feed(&a,"n,3,1,2,90,5,100,1000,0,60,0");a.frame=8;a.drive.view=0;shot(&a,"r17.pbm");a.drive.view=VIEW_MAP;shot(&a,"r18.pbm");a.set[SetBrakes]=0;a.drive.view=1;shot(&a,"r19.pbm");a.set[SetBrakes]=2;
  for(int k=0;k<6000;k++){sprintf(q,"b,%d,%d,%d,%d,%d",rand()%9?rand()%2100-99:-300-rand()%2,rand()%2100-99,rand()%1100,rand()%300,rand()%16);feed(&a,q);a.set[SetBrakeHot]=rand()%6;a.set[SetBrakeCritical]=rand()%6;a.frame++;a.drive.view=k%4?VIEW_BRAKES:rand()%8;a.battery=k&2?50:NONE;if(k%3==0)shot(&a,"oz.pbm");}}
+static void vis(void){static Pc a;char b[300],nm[60];int fr;const char*set;
+ #define VG do{sprintf(nm,"/tmp/gif/%s_%04d.pbm",set,fr++);shot(&a,nm);}while(0)
+ #define PCNOW(i) do{int cu=38+(int)(26*sinf((i)*0.09f))+(i)%3,gu=62+(int)(33*sinf((i)*0.05f+1)),ct=62+(int)(12*sinf((i)*0.04f)),gt=66+(int)(9*sinf((i)*0.03f+1));sprintf(b,"S,%d,%d,%d,%d,62,99,159,%d,71,%d,%d,3890,74,31,40,55,1530,88,214",cu,ct,gu,gt,10+(i)*7%40,4300+(int)(3900*sinf((i)*0.2f)),210+(i)*13%90);feed(&a,b);a.drive.clock+=70;a.frame++;}while(0)
+ #define EASE do{for(int q=0;q<2;q++){float to=a.sweep?100:a.v[q?VGpu:VCpu];a.needle[q]+=(to-a.needle[q])*0.3f;}if(a.needle[0]>96&&a.needle[1]>96)a.sweep=0;}while(0)
+ set="pc";fr=0;pc_init(&a);feed(&a,"H,GAMING-PC");feed(&a,"C,Intel Core i5-12500H");feed(&a,"G,NVIDIA RTX 3050 Ti Laptop");rd(&a,45,60,60,70,1);a.frame=a.boot_frame;for(int i=0;i<BOOT_FRAMES;i++){a.frame=a.boot_frame+i;VG;}pc_boot_end(&a);
+ for(int i=0;i<230;i++){if(i%3==0||a.page==PAGE_GRAPH)PCNOW(i+10);else a.frame++;EASE;a.page=i<80?0:i<115?1:i<150?2:PAGE_GRAPH;if(i>190)a.series=1;VG;}
+ set="brakes";fr=0;pc_init(&a);a.set[SetBoot]=0;rd(&a,45,60,60,70,1);feed(&a,"M,5,BeamNG.drive");feed(&a,"N,1");feed(&a,"I,0,0,0,7000,Ibishu Covet");a.page=PAGE_DRIVE;float T[4]={64,66,48,47};
+ for(int i=0;i<190;i++){bool br=i%60>14&&i%60<40&&i<175;static const float up[4]={27,26,9.5f,9.3f};for(int k=0;k<4;k++)T[k]+=(br?up[k]:0)-(T[k]-30)*(br?0.01f:0.017f);sprintf(b,"D,%d,0,4,%d,%d,0,92,60,95,0,%d,%d,0",1000+i*70,br?3200-(i%60-14)*90:2400+(i%60)*10,br?3000:5200,br?0:90,br?100:0);feed(&a,b);sprintf(b,"b,%d,%d,%d,%d,0",(int)T[0],(int)T[1],(int)T[2],(int)T[3]);feed(&a,b);a.frame++;a.drive.clock+=70;a.drive.view=i>=132&&i<160?1:VIEW_BRAKES;VG;}
+ feed(&a,"b,64,66,48,47,0"); set="codes";fr=0;feed(&a,"I,1,98376,0,7000,Ibishu Covet");a.drive.view=VIEW_CODES;a.drive.code_sel=0;a.now=5000;a.cleared_frame=0;a.frame=100;for(int i=0;i<125;i++){a.drive.clock+=70;a.frame++;dl(&a,20000+i*70,0,3,1500,2500,0);if(i==18||i==26||i==58)drive_scroll(&a,1,0);if(i==40)drive_clear(&a);if(i==70||i==80)drive_scroll(&a,1,0);if(i==94)drive_clear(&a);VG;}
+ set="force";fr=0;pc_init(&a);a.set[SetBoot]=0;rd(&a,45,60,60,70,1);feed(&a,"M,5,BeamNG.drive");feed(&a,"N,1");feed(&a,"I,0,0,0,7000,Ibishu Covet");a.page=PAGE_DRIVE;a.drive.view=5;for(int i=0;i<150;i++){a.drive.clock+=70;a.frame++;dl(&a,1000+i*70,0,3,2500,4500,0);int l=(int)(130*sinf((i-20)*0.11f)*(i>20)),f=i<20?70:(int)(55*sinf(i*0.17f));bool hit=i==118;sprintf(b,"P,%d,%d,0,%d",hit?-420:i>118?(int)(-420*expf((118-i)*0.35f)):l,hit?-900:i>118?(int)(-900*expf((118-i)*0.35f)):f,hit?1900:0);feed(&a,b);VG;}
+ set="game";fr=0;pc_init(&a);a.set[SetBoot]=0;feed(&a,"H,GAMING-PC");rd(&a,45,60,60,70,1);a.page=0;feed(&a,"M,4978,Counter-Strike 2");for(int i=0;i<60;i++){if(i%4==0)PCNOW(i);else a.frame++;sprintf(b,"M,%d,Counter-Strike 2",4978+i/6);feed(&a,b);VG;}feed(&a,"R,77,83,91,79,46,95,78,Counter-Strike 2");feed(&a,"M,-1,");for(int i=0;i<40;i++){a.frame++;VG;}
+}
 static int serve(){u8g2_SetupDisplay(&u,cb,cb,cb,cb);u.u8x8.display_info=&di;u8g2_SetupBuffer(&u,buf,8,u8g2_ll_hvline_vertical_top_lsb,U8G2_R0);static char l[400];Pc p;pc_init(&p);int n=0;setvbuf(stdout,0,_IONBF,0);while(fgets(l,400,stdin)){l[strcspn(l,"\r\n")]=0;if(l[0]=='~'){/* draw and answer a screen request */static Air a;static uint8_t o[300];int pg;if(l[1]){sscanf(l+1,"%d",&pg);p.page=pg;p.live=1;p.frame=9;p.v[0]=pg*11;p.v[1]=66;pc_draw(0,&p);FILE*f=fopen("/tmp/scr.bin","wb");fwrite(buf,1,1024,f);fclose(f);continue;}size_t k=air_reply(&a,&p,buf,1,o);for(size_t i=0;i<k;i++)printf("%02x",o[i]);puts("");continue;}
  if(!strcmp(l,"?")){char o[64]="";if(p.update.state==UpdateChecking){printf("V,1 PCSCAN3\n");FILE*f=fopen("/tmp/got.bin","wb");fwrite(ub,1,un,f);fclose(f);continue;}if(p.update.state==UpdateReceiving){sprintf(o,"U,%u",p.update.got);uint8_t x=0;for(char*c=o;*c;c++)x^=*c;printf("%s*%02X PCSCAN3\n",o,x);}else printf("PCSCAN3\n");continue;}
  n++;if(l[0]=='F'&&n%17==0)continue;if(l[0]=='F'&&n%23==0)l[30]^=1;char d[400];strcpy(d,l);if(strlen(l)>=239)puts("TOO LONG");pc_parse(&p,l);if(n%11==0)pc_parse(&p,d);}return 0;}
@@ -239,6 +251,7 @@ int main(int ac,char**av){if(ac>1)return serve();u8g2_SetupDisplay(&u,cb,cb,cb,c
   feed(&a,"P,-60,-700,40,1900");for(int i=0;i<22;i++){STEP(-34,0);FG;}
   a.drive.view=VIEW_MAP;float x=-185,y=0,h=90;for(int i=0;i<110;i++){STEP(v<17?9:v>19?-4:0.4f,60);float d=v*0.066f;if(x<-102)h=90;else if(h>0)h-=d/12*57.3f;if(h<0)h=0;x+=d*sinf(h/57.3f);y+=d*cosf(h/57.3f);if(h==0)x+=(-90-x)*0.2f;sprintf(b,"O,%d,%d,%d",(int)(x*4),(int)(y*4),(int)(h*10));feed(&a,b);FG;}
   set="savers";fr=0;pc_init(&a);a.set[SetBoot]=0;a.live=1;a.h12=1;a.now=2*3600+45*60;static const int order[]={1,4,5,3};for(int s=0;s<4;s++){a.set[SetSaver]=order[s];a.drive.clock=100000;saver_start(&a);for(int i=0;i<(s==3?30:50);i++){a.drive.clock+=66;FG;}}}
+ if(getenv("VIS"))vis();
  drives();
  srand(1);Pc z;pc_init(&z);for(int n=0;n<400000;n++){char l[161];int m=rand()%160;for(int i=0;i<m;i++)l[i]="0123456789,-*SHCGAF\x80 WE=+ZB"[rand()%28];l[m]=0;if(rand()%2&&m>6){l[0]="SHCGWFEZBDNMRITKL"[rand()%17];l[1]=',';unsigned char x=0;for(int i=0;i<m-3;i++){if(l[i]=='*')l[i]='1';x^=l[i];}sprintf(l+m-3,"*%02X",x);}pc_parse(&z,l);
   if(n%3==0){char b[200]="S";for(int i=0;i<19;i++)sprintf(b+strlen(b),",%d",rand()%5?rand()%(i>8?2000000:140):-1);feed(&z,b);}z.page=n%PAGES;z.drive.view=n%5;z.game.sheet=n%7;if(n%11==0){char b[200];sprintf(b,"R,%d,%d,1,2,3,4,5,x",n%50,n%99);feed(&z,b);sprintf(b,"T,%d,%d,%d,%d,%d,%d,%d,%d,1",n%50,rand()%99999999,rand()%99999999,rand()%99999999,rand()%99999999,rand()%99999999,rand()%99999999,rand()%99999999);feed(&z,b);sprintf(b,"K,%d,%d,%d,%d,%d,%d,Some Really Long Car Name Here",n%50,rand()%8,rand()%99999999,rand()%99999999,rand()%99999999,rand()%99999999);feed(&z,b);sprintf(b,"I,%d,%d,%d,%d,Car",rand()%8,rand()%99999999,rand()%2,rand()%30000);feed(&z,b);}if(n%9==0)dl(&z,n*40%99999,rand()&0xffff,rand()%12,rand()%12000,rand()%12000,rand()&0xffff);z.series=n%4;z.sel=n%14;z.job=n%5;z.fix=n%8;z.folder=n%7;z.set_sel=n%23;if(n%50==0)z.live=0;if(n%30==0)z.booting=0;if(n%7==0)pc_next(&z,rand()%SetCount);if(n%500==0)pc_warn_test(&z);if(n%900==0)z.testing=0;pc_check(&z);pc_offer(&z);if(n%13==0)pc_battery(&z,rand()%110-3,rand()%4==0);if(n%40==0)z.low_show=0;if(!pc_settings_ok(z.set))puts("BADSET");z.frame++;if(n%10==0)pc_draw(0,&z);}

@@ -1,8 +1,8 @@
 # PC Scanner for Flipper Zero
 
-Like a car's OBD2 reader, but for your PC. Your Flipper shows live temperatures and usage, notices when you start a game, and turns into a working dashboard for BeamNG.drive, with a tachometer, g-force meter, mini map and turn-by-turn navigation. It works over USB or Bluetooth.
+![PC Scanner: navigation, dashboard and PC monitor running side by side](Pictures/banner.gif)
 
-![A drive in BeamNG: launching, crashing and following the map](Pictures/demo.gif)
+Like a car's OBD2 reader, but for your PC. Your Flipper shows live temperatures and usage, notices when you start a game, and turns into a working dashboard for BeamNG.drive, with a tachometer, g-force meter, mini map and turn-by-turn navigation. It works over USB or Bluetooth.
 
 **[Download PC-Scanner.zip](https://github.com/fadedking007/pc-scanner/raw/main/PC-Scanner.zip)** · [How to install](#install) · [What it does](#what-it-does) · [Report a problem](https://github.com/fadedking007/pc-scanner/issues)
 
@@ -18,11 +18,15 @@ Then open **Apps > USB > PC Scanner** on the Flipper.
 
 **For Bluetooth**, open the app, unplug the cable, and pair **PC Scan ...** in Windows Settings once. It uses the cable whenever that's plugged in, and goes back to Bluetooth when you pull it out.
 
+## How it works
+
+![BeamNG sends readings to your PC, your PC sends everything to the Flipper, and your button presses go back](Pictures/how-it-works.svg)
+
 ## What it does
 
 ### Your PC
 
-![PC Scanner](Pictures/pc-scanner.png)
+![Starting up, then the gauges, system page and graphs](Pictures/your-pc.gif)
 
 - CPU and GPU temperature and use, memory, disk, network, and graphs.
 - **Trouble codes** such as *P0217 CPU overheating*, with a fix you can start from the Flipper. Hold OK to clear a code. If the problem is still there, it comes back later, and serious ones come back within an hour.
@@ -31,13 +35,13 @@ Then open **Apps > USB > PC Scanner** on the Flipper.
 
 ### Game mode
 
-![Game mode](Pictures/game-mode.png)
+![A game running, and the recap after it](Pictures/game.gif)
 
 It opens by itself once you're really playing, and gives you a recap when you quit. A game that's just open in the background doesn't count, and neither does the Roblox home screen. While you play, warnings never cover the screen: you only get a few letters in the title bar or a small blinking "!".
 
 ### BeamNG dashboard
 
-![BeamNG dashboard](Pictures/beamng-dashboard.png)
+![A drive in BeamNG: launching, crashing and following the map](Pictures/demo.gif)
 
 It shows up by itself while BeamNG is open. Press up and down to switch screens.
 
@@ -49,6 +53,17 @@ It shows up by itself while BeamNG is open. Press up and down to switch screens.
 - **G-force meter** with a graph and your hardest crash.
 - **Car codes** for what's broken. Clear them one at a time or all at once. They come back after 2 minutes unless you fix the car.
 - **Timers** for 0-60 and the quarter mile.
+
+| G-forces and a crash | Clearing car codes |
+|---|---|
+| ![G-force meter](Pictures/g-force.gif) | ![Car codes](Pictures/car-codes.gif) |
+
+<details>
+<summary>See all the dashboard screens</summary>
+
+![BeamNG dashboard](Pictures/beamng-dashboard.png)
+
+</details>
 
 After you play, you get your top speed, distance, cars used, resets, crashes and longest jump. Every drive is also saved in `%LOCALAPPDATA%\PC Scanner\BeamNG_drives.txt`.
 
@@ -73,14 +88,17 @@ In the settings, under **BeamNG**, **Turn alerts** is for the small sign and the
 
 ### Brake temperatures
 
-![Brakes: normal, too hot, and an estimate](Pictures/brakes.png)
+![Brakes heating up until they're critical](Pictures/brakes.gif)
 
 One box for each corner of the car, in °C: front left (FL), front right (FR), rear left (RL) and rear right (RR).
 
 - **NORMAL**, **HOT** gets a thick edge and a warning sign, and **CRITICAL** turns the whole box dark. You pick where hot (200 to 450 °C, 300 at first) and critical (500 to 1000 °C, 600 at first) start, in the settings under **BeamNG**.
 - **On the other dashboard screens**, a small warning shows up when a brake is critical. **Brake alerts** turns that off, or adds a buzz.
 - **They're the game's own numbers**, the surface of the disc or drum. That's what decides when brakes fade, and it jumps up quickly when you brake hard.
-- **A few vehicles don't track brake heat.** Then it's worked out with the same formula the game uses, from the braking force, wheel speed and airflow, with a typical brake for that wheel size. Those numbers have a **~** in front, and the title says *estimated*.
+- **A few vehicles don't track brake heat.** Then it's worked out with the same formula the game uses, from the braking force, wheel speed and airflow, with a typical brake for that wheel size. Those numbers have a **~** in front, and the title says *estimated*, like in the last picture:
+
+  ![Normal, critical and estimated](Pictures/brakes.png)
+
 - Trucks with more wheels show the hottest one of each corner. Boats and other things without brakes just say so.
 
 ### Screen savers
