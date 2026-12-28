@@ -118,6 +118,9 @@ bool pc_parse(Pc* p, char* line) {
     case 'G':
         pc_copy(p->gpu, s, sizeof(p->gpu));
         return false;
+    case 'Q': // how it gets its temperatures
+        pc_copy(p->temps, s, sizeof(p->temps));
+        return false;
     case 'A': { // the PC did what was asked
         int32_t id;
         if(pc_read_int(&s, &id) && !*s && p->job == JobSending && id == p->job_id) {

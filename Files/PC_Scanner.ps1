@@ -35,7 +35,8 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '6.6'
+$version = '6.7'
+$appVersion = '6.7'   # the Flipper app that comes with it. It only changes when the app does
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
 # Only one copy at a time
@@ -528,7 +529,7 @@ function Read-App([string]$said) {
 
 # The matching app for the Flipper, if the one on it is older than this program
 function Get-NewApp {
-    if (-not $script:app -or [version]$script:app.Version -ge [version]$version -or -not $appBuilds.ContainsKey($script:app.Api)) { return $null }
+    if (-not $script:app -or [version]$script:app.Version -ge [version]$appVersion -or -not $appBuilds.ContainsKey($script:app.Api)) { return $null }
     $file = Join-Path $PSScriptRoot $appBuilds[$script:app.Api]
     if (Test-Path -LiteralPath $file) { return $file }
     return $null
@@ -543,7 +544,7 @@ function Step-Update($link) {
         elseif ($file) { $script:agreed = $true }
     }
     if (-not $script:agreed) {
-        $what = if ($script:newer) { $script:newer.Version } elseif ($file) { $version }
+        $what = if ($script:newer) { $script:newer.Version } elseif ($file) { $appVersion }
         if ($what -and $what -ne $script:offered -and -not $script:game) { $script:offered = $what; Send-Line $link "L,$what" }
         return
     }
@@ -557,7 +558,7 @@ function Step-Update($link) {
     Send-Parts $link
     $answer = Send-Update $link ([IO.File]::ReadAllBytes($file))
     Write-Log "updating the Flipper app: $answer"
-    if ($answer -eq 'ok') { $script:app = $null; Show-Note "Your Flipper has version $version now" }
+    if ($answer -eq 'ok') { $script:app = $null; Show-Note "Your Flipper has version $appVersion now" }
     else { Show-Note "The Flipper app didn't update: $answer" }
 }
 
@@ -577,7 +578,8 @@ elseif (Test-Path "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe") {
     $nvidia = "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe"
 }
 
-$script:monitor = ''       # which sensor program is running, if any
+$script:monitor = $null    # which sensor program is used, if any
+$script:tempFound = @(0) * 8
 $script:monitorCheck = 0
 $script:tempFrom = 'not available'
 
@@ -592,38 +594,235 @@ function Pick-Temp($pairs, $patterns) {
 }
 
 function Add-Sensors($node, $list) {
-    if ($node.Value -match '^([\d.,]+)\s*.?C$') {
+    if ($node.Value -match '^([\d.,]+)\s*[^\s\w]?[^\s\d]{0,2}C$') {
         $list.Add([pscustomobject]@{ Name = $node.Text; Value = [double]($Matches[1] -replace ',', '.') })
     }
     foreach ($child in $node.Children) { Add-Sensors $child $list }
 }
 
-# LibreHardwareMonitor and OpenHardwareMonitor are free programs that read the real CPU sensor.
-# If one is running, use it.
-function Read-Monitor {
-    if (-not $script:monitor) {
-        if ($script:monitorCheck -gt 0) { $script:monitorCheck--; return $null }
-        $script:monitorCheck = 90
+# ---------- where temperatures come from ----------
+
+# Windows doesn't let a normal program read the CPU's own sensor. Programs like these can, and they share
+# what they read. PC Scanner looks for all of them and uses the first one that has the CPU's temperature.
+$tempNames = 'LibreHardware', 'HWiNFO', 'Core Temp', 'Afterburner', 'AIDA64', 'GPU-Z', 'HP or Dell', 'Windows'
+$tempPrograms = 'hardwaremonitor', '^hwinfo', '^core ?temp', '^msiafterburner', '^aida64', '^gpu-?z'
+$tempTips = @(
+    'LibreHardwareMonitor is open, but not sharing. Turn on Options > Remote Web Server > Run',
+    'HWiNFO is open, but not sharing. Turn on Shared Memory Support in its settings',
+    'Core Temp is open, but PC Scanner could not read it. Try starting it again',
+    'MSI Afterburner is open, but not reading the CPU. Turn on CPU temperature in Settings > Monitoring',
+    'AIDA64 is open, but not sharing. Turn on shared memory in Preferences > External Applications',
+    'GPU-Z is open, but does not have the CPU temperature'
+)
+$cpuNames = '^CPU Package$', '^CPU \(Tctl/Tdie\)', 'Tctl', 'Tdie', '^CPU Die', 'Core Max', '^CPU Diode$', '^CPU temperature$', '^CPU$', '^CPU Core', '^CPU ?\d* temperature$', '^Processor'
+$gpuNames = '^GPU temperature$', '^GPU Core', '^GPU Diode$', '^GPU$', '^GPU ?\d* temperature$'
+
+# A copy of the memory another program shares, or nothing if it isn't there
+function Read-Shared([string[]]$names) {
+    foreach ($name in $names) {
+        $map = $null; $view = $null
+        try {
+            $map = [IO.MemoryMappedFiles.MemoryMappedFile]::OpenExisting($name, [IO.MemoryMappedFiles.MemoryMappedFileRights]::Read)
+            $view = $map.CreateViewStream(0, 0, [IO.MemoryMappedFiles.MemoryMappedFileAccess]::Read)
+            $bytes = New-Object byte[] ([math]::Min($view.Length, 4194304))
+            $have = 0
+            while ($have -lt $bytes.Length -and ($n = $view.Read($bytes, $have, $bytes.Length - $have)) -gt 0) { $have += $n }
+            return , $bytes
+        } catch { } finally { if ($view) { $view.Dispose() }; if ($map) { $map.Dispose() } }
     }
-    $pairs = $null
-    foreach ($space in 'LibreHardwareMonitor', 'OpenHardwareMonitor') {
-        $s = Get-CimInstance -Namespace "root/$space" -ClassName Sensor -Filter "SensorType='Temperature'"
-        if ($s) { $pairs = $s; $script:monitor = $space; break }
-    }
-    if (-not $pairs) {
-        $json = $null
-        try { $json = Invoke-RestMethod 'http://127.0.0.1:8085/data.json' -TimeoutSec 1 } catch { }
-        if ($json) {
-            $list = New-Object 'System.Collections.Generic.List[object]'
-            Add-Sensors $json $list
-            if ($list.Count) { $pairs = $list; $script:monitor = 'LibreHardwareMonitor' }
+    return $null
+}
+
+function Get-Letters([byte[]]$b, [int]$at, [int]$size) {
+    $end = [Array]::IndexOf($b, [byte]0, $at, $size)
+    return [Text.Encoding]::Default.GetString($b, $at, $(if ($end -lt 0) { $size } else { $end - $at })).Trim()
+}
+
+function New-Temp([string]$name, [double]$value, [bool]$fahrenheit) {
+    [pscustomobject]@{ Name = $name; Value = $(if ($fahrenheit) { ($value - 32) / 1.8 } else { $value }) }
+}
+
+# Every temperature one of the programs has, by its place in $tempNames
+function Read-Source([int]$n) {
+    switch ($n) {
+        0 {
+            foreach ($space in 'LibreHardwareMonitor', 'OpenHardwareMonitor') {
+                $s = Get-CimInstance -Namespace "root/$space" -ClassName Sensor -Filter "SensorType='Temperature'"
+                if ($s) { return $s }
+            }
+            $json = $null
+            try { $json = Invoke-RestMethod 'http://127.0.0.1:8085/data.json' -TimeoutSec 1 } catch { }
+            if ($json) {
+                $list = New-Object 'System.Collections.Generic.List[object]'
+                Add-Sensors $json $list
+                return $list
+            }
+        }
+        1 {
+            $b = Read-Shared 'Global\HWiNFO_SENS_SM2'
+            if (-not $b -or $b.Length -lt 44 -or [Text.Encoding]::ASCII.GetString($b, 0, 4) -ne 'HWiS') { return }
+            $from = [BitConverter]::ToUInt32($b, 32); $size = [BitConverter]::ToUInt32($b, 36); $count = [BitConverter]::ToUInt32($b, 40)
+            if ($size -lt 316 -or $count -gt 5000) { return }
+            for ($i = 0; $i -lt $count; $i++) {
+                $at = $from + $i * $size
+                if ($at + $size -gt $b.Length) { break }
+                if ([BitConverter]::ToUInt32($b, $at) -ne 1) { continue }
+                New-Temp (Get-Letters $b ($at + 12) 128) ([BitConverter]::ToDouble($b, $at + 284)) ((Get-Letters $b ($at + 268) 16) -match 'F$')
+            }
+        }
+        2 {
+            $b = Read-Shared 'CoreTempMappingObjectEx', 'Global\CoreTempMappingObjectEx', 'CoreTempMappingObject', 'Global\CoreTempMappingObject'
+            if (-not $b -or $b.Length -lt 2686) { return }
+            $chips = [math]::Max(1, [BitConverter]::ToUInt32($b, 1540))
+            $cores = [BitConverter]::ToUInt32($b, 1536) * $chips
+            if ($cores -lt 1 -or $cores -gt 256) { return }
+            for ($i = 0; $i -lt $cores; $i++) {
+                $t = [BitConverter]::ToSingle($b, 1544 + 4 * $i)
+                if ($b[2685]) { # how far it is from the limit
+                    $limit = [BitConverter]::ToUInt32($b, 1024 + 4 * [math]::Floor($i * $chips / $cores))
+                    if ($limit -lt 50) { continue }
+                    if ($b[2684]) { $t /= 1.8 }
+                    New-Temp "CPU Core $i" ($limit - $t) $false
+                } else { New-Temp "CPU Core $i" $t ([bool]$b[2684]) }
+            }
+        }
+        3 {
+            $b = Read-Shared 'MAHMSharedMemory', 'Global\MAHMSharedMemory'
+            if (-not $b -or $b.Length -lt 32 -or [BitConverter]::ToUInt32($b, 0) -ne 0x4D41484D) { return }
+            $from = [BitConverter]::ToUInt32($b, 8); $count = [BitConverter]::ToUInt32($b, 12); $size = [BitConverter]::ToUInt32($b, 16)
+            if ($size -lt 1304 -or $count -gt 1000) { return }
+            for ($i = 0; $i -lt $count; $i++) {
+                $at = $from + $i * $size
+                if ($at + $size -gt $b.Length) { break }
+                $name = Get-Letters $b $at 260
+                if ($name -match 'temperature$') { New-Temp $name ([BitConverter]::ToSingle($b, $at + 1300)) ((Get-Letters $b ($at + 260) 260) -match 'F$') }
+            }
+        }
+        4 {
+            $b = Read-Shared 'AIDA64_SensorValues', 'Global\AIDA64_SensorValues'
+            if (-not $b) { return }
+            foreach ($m in [regex]::Matches((Get-Letters $b 0 $b.Length), '<temp>.*?<label>(.*?)</label>\s*<value>\s*([\d.,]+)')) {
+                New-Temp $m.Groups[1].Value ([double]::Parse($m.Groups[2].Value.Replace(',', '.'), [Globalization.CultureInfo]::InvariantCulture)) $false
+            }
+        }
+        5 {
+            $b = Read-Shared 'GPUZShMem', 'Global\GPUZShMem'
+            if (-not $b -or $b.Length -lt 131084 + 128 * 540) { return }
+            for ($i = 0; $i -lt 128; $i++) {
+                $at = 131084 + $i * 540
+                $name = ([Text.Encoding]::Unicode.GetString($b, $at, 512) -split "`0")[0].Trim()
+                if ($name -match 'temperature') { New-Temp $name ([BitConverter]::ToDouble($b, $at + 532)) (([Text.Encoding]::Unicode.GetString($b, $at + 512, 16) -split "`0")[0] -match 'F$') }
+            }
+        }
+        6 {
+            # Office PCs from these two can share their sensors by themselves
+            if ($cs.Manufacturer -match '^(HP|Hewlett)') { $list = Get-CimInstance -Namespace 'root/HP/InstrumentedBIOS' -ClassName HPBIOS_BIOSNumericSensor }
+            elseif ($cs.Manufacturer -match '^Dell') { $list = Get-CimInstance -Namespace 'root/dcim/sysman' -ClassName DCIM_NumericSensor }
+            else { return }
+            foreach ($s in $list) {
+                $name = "$($s.ElementName) $($s.Name) $($s.Description)"
+                if ($s.BaseUnits -notin 2, 3 -or $name -notmatch '\b(CPU|Processor)\b') { continue }
+                New-Temp 'CPU temperature' ($s.CurrentReading * [math]::Pow(10, [int]$s.UnitModifier)) ($s.BaseUnits -eq 3)
+            }
         }
     }
-    if (-not $pairs) { $script:monitor = ''; return $null }
-    return @{
-        Cpu = Pick-Temp $pairs @('^CPU Package', 'Tctl', 'Core Max', '^CPU Core', '^CPU')
-        Gpu = Pick-Temp $pairs @('^GPU Core', '^GPU')
+}
+
+# The CPU and graphics temperature from one of them, if it has them
+function Read-Temps([int]$n) {
+    $pairs = @(Read-Source $n)
+    if (-not $pairs.Count) { return $null }
+    return @{ Cpu = Pick-Temp $pairs $cpuNames; Gpu = Pick-Temp $pairs $gpuNames; From = $tempNames[$n] }
+}
+
+# Goes through all of them. What it found is one number each: 0 isn't there, 1 works, 2 is open but
+# doesn't share the CPU temperature, 3 (Windows only) gives a made-up number.
+function Find-Temps {
+    $best = $null; $second = $null   # the second one only knows the graphics card
+    $running = @(Get-Process | ForEach-Object { $_.ProcessName } | Select-Object -Unique)
+    foreach ($n in 0..6) {
+        $script:tempFound[$n] = 0
+        $open = $n -gt 5 -or @($running -match $tempPrograms[$n]).Count
+        if (-not $open) { continue }
+        $t = Read-Temps $n
+        if ($t -and $t.Cpu) { $script:tempFound[$n] = 1 } elseif ($n -le 5) { $script:tempFound[$n] = 2 }
+        if ($t -and $t.Cpu) { if ($null -eq $best) { $best = $n } } elseif ($t -and $t.Gpu -and $null -eq $second) { $second = $n }
     }
+    if ($null -ne $best) { return $best }
+    return $second
+}
+
+# Reads the one that's in use, and looks for another one now and then if there's none
+function Read-Monitor {
+    if ($null -eq $script:monitor) {
+        if ($script:monitorCheck -gt 0) { $script:monitorCheck--; return $null }
+        $script:monitorCheck = 30
+        $script:monitor = Find-Temps
+        if ($null -eq $script:monitor) { return $null }
+    }
+    $t = Read-Temps $script:monitor
+    if (-not $t -or (-not $t.Cpu -and -not $t.Gpu)) { $script:monitor = $null; $script:monitorCheck = 0; return $null }
+    # Without the CPU, keep looking for something better
+    if (-not $t.Cpu -and $script:monitorCheck-- -le 0) { $script:monitorCheck = 30; $script:monitor = Find-Temps }
+    return $t
+}
+
+# Many desktops have a "thermal zone" that isn't the CPU at all: it says 28 degrees all day long, whatever
+# the CPU does. So a zone only counts once it has moved, and not if it stays cool while the CPU works hard.
+$zoneSeen = @{}
+function Test-Zone([string]$name, [double]$t, $use) {
+    $z = $zoneSeen[$name]
+    if (-not $z) { $z = $zoneSeen[$name] = @{ Low = $t; High = $t; Odd = 0 } }
+    if ($t -lt $z.Low) { $z.Low = $t }
+    if ($t -gt $z.High) { $z.High = $t }
+    if ($t -ge 40) { $z.Odd = 0 } elseif ($use -ge 50 -and $z.Odd -lt 10) { $z.Odd++ }
+    return $z.High - $z.Low -ge 1 -and $z.Odd -lt 10
+}
+
+# Windows' own sensors: 0 none, 1 good, 3 made up. The first number is the temperature.
+function Read-Zones($use) {
+    $some = 0
+    $good = foreach ($z in Get-CimInstance Win32_PerfFormattedData_Counters_ThermalZoneInformation) {
+        $t = if ($z.HighPrecisionTemperature) { $z.HighPrecisionTemperature / 10 - 273.15 } else { $z.Temperature - 273.15 }
+        if ($t -gt 15 -and $t -lt 115) { $some = 3; if (Test-Zone $z.Name $t $use) { $t } }
+    }
+    if ($good) { return ($good | Measure-Object -Maximum).Maximum, 1 }
+    return $null, $some
+}
+
+# Looks at everything once when PC Scanner starts. The busy work in between makes a real sensor move.
+function Start-TempScan {
+    $script:monitor = Find-Temps
+    $script:monitorCheck = 30
+    foreach ($i in 1..4) {
+        $z = Read-Zones 0
+        if ($z[1] -ne 3) { break }
+        $w = [Diagnostics.Stopwatch]::StartNew()
+        while ($w.ElapsedMilliseconds -lt 400) { [void][math]::Sqrt(12345.678) }
+    }
+    $script:tempFound[7] = $z[1]
+}
+
+# For the start-up screen on the Flipper: which one it is, and how it hands over the temperatures
+$tempWays = 'LibreHardware web', 'HWiNFO memory', 'Core Temp memory', 'Afterburner memory', 'AIDA64 memory', 'GPU-Z memory', 'HP or Dell WMI', 'Windows ACPI'
+function Get-TempLine {
+    $n = [Array]::IndexOf($tempNames, ("$script:tempFrom" -split ' \(')[0])
+    return 'Q,' + $(if ($n -ge 0) { $tempWays[$n] } else { '-' })
+}
+
+# For the log: what each of them said
+function Get-TempReport {
+    $words = 'not here', 'works', 'open, but no CPU temperature', 'made up, never changes'
+    $from = if ($script:tempFound[0..6] -contains 1) { $tempNames[$script:monitor] } elseif ($script:tempFound[7] -eq 1) { 'Windows' } else { 'nothing' }
+    $list = foreach ($n in 0..7) { if ($script:tempFound[$n]) { "$($tempNames[$n]): $($words[$script:tempFound[$n]])" } }
+    return "CPU temperature from ${from}$(if ($list) { ' | ' + ($list -join ' | ') })"
+}
+
+# What to do about it, if there's no CPU temperature
+function Get-TempTip {
+    if ($script:tempFound -contains 1) { return '' }
+    foreach ($n in 0..5) { if ($script:tempFound[$n] -eq 2) { return $tempTips[$n] } }
+    return 'Windows does not know the real CPU temperature on this PC. Install Core Temp or LibreHardwareMonitor and leave it open'
 }
 
 $script:slow = @{}   # things that barely change, read every 5th time
@@ -748,16 +947,12 @@ function Read-All([int]$tick) {
     Mark 'gpu'
     # CPU temperature: a sensor program if one is running, otherwise the PC's own thermal zone
     $m = Read-Monitor
-    if ($m -and $m.Cpu) { $r.CpuTemp = $m.Cpu; $script:tempFrom = $script:monitor }
+    if ($m -and $m.Cpu) { $r.CpuTemp = $m.Cpu; $script:tempFrom = $m.From }
     else {
-        $zones = foreach ($z in Get-CimInstance Win32_PerfFormattedData_Counters_ThermalZoneInformation) {
-            $t = if ($z.HighPrecisionTemperature) { $z.HighPrecisionTemperature / 10 - 273.15 } else { $z.Temperature - 273.15 }
-            if ($t -gt 15 -and $t -lt 115) { $t }
-        }
-        if ($zones) {
-            $r.CpuTemp = ($zones | Measure-Object -Maximum).Maximum
-            $script:tempFrom = 'built-in thermal zone (approximate)'
-        } else { $script:tempFrom = 'not available' }
+        $z = Read-Zones $r.Cpu
+        $script:tempFound[7] = $z[1]
+        if ($z[1] -eq 1) { $r.CpuTemp = $z[0] }
+        $script:tempFrom = switch ($z[1]) { 1 { 'Windows (approximate)' } 3 { 'not available, the one Windows has never changes' } default { 'not available' } }
     }
     if ($null -eq $r.GpuTemp -and $m -and $m.Gpu) { $r.GpuTemp = $m.Gpu }
     Mark 'temps'
@@ -1308,13 +1503,13 @@ function Start-Worker {
     $space = [runspacefactory]::CreateRunspace()
     $space.ApartmentState = 'MTA'
     $space.Open()
-    foreach ($v in 'nvidia', 'cpuInfo', 'None', 'shared') { $space.SessionStateProxy.SetVariable($v, (Get-Variable $v -ValueOnly)) }
-    $parts = foreach ($n in 'Int', 'Pick-Temp', 'Add-Sensors', 'Read-Monitor', 'Mark', 'Stop-Nvidia', 'Read-Nvidia', 'Read-All') {
+    foreach ($v in 'nvidia', 'cpuInfo', 'None', 'shared', 'zoneSeen', 'cs', 'tempNames', 'tempPrograms', 'cpuNames', 'gpuNames') { $space.SessionStateProxy.SetVariable($v, (Get-Variable $v -ValueOnly)) }
+    $parts = foreach ($n in 'Int', 'Pick-Temp', 'Add-Sensors', 'Test-Zone', 'Read-Monitor', 'Read-Zones', 'Read-Temps', 'Read-Source', 'Read-Shared', 'Get-Letters', 'New-Temp', 'Find-Temps', 'Mark', 'Stop-Nvidia', 'Read-Nvidia', 'Read-All') {
         "function $n {$((Get-Command $n -CommandType Function).Definition)}"
     }
     $start = @'
 $ErrorActionPreference = 'SilentlyContinue'
-$script:monitor = ''; $script:monitorCheck = 0; $script:slow = @{}; $script:smi = $null; $script:smiLine = ''
+$script:monitor = $null; $script:monitorCheck = 0; $script:tempFound = @(0) * 8; $script:slow = @{}; $script:smi = $null; $script:smiLine = ''
 $script:smiAge = [Diagnostics.Stopwatch]::StartNew()
 $tick = 0
 try {
@@ -1451,6 +1646,13 @@ Write-Log "CPU: $($cpuInfo.Name) | GPUs: $(($cards | ForEach-Object { $_.Name })
 
 [void](Clear-Leftovers)
 
+Start-TempScan
+Write-Log (Get-TempReport)
+$tip = Get-TempTip
+$tipFile = Join-Path $PSScriptRoot 'temp_tip.txt'
+$tipWas = try { [IO.File]::ReadAllText($tipFile) } catch { '' }
+if ($tip -ne $tipWas) { [IO.File]::WriteAllText($tipFile, $tip); if ($tip) { Show-Note $tip } }   # only said once
+
 $port = $null        # USB connection
 $ble = $null         # Bluetooth connection
 $script:note = ''
@@ -1537,7 +1739,7 @@ while (-not $script:stop) {
     $values = foreach ($k in $order) { [math]::Max($None, (Int $r[$k])) }
     $lines = @('S,' + ($values -join ','))
     if ($tick % 15 -eq 0 -and ($tick -eq 0 -or -not $driving)) {
-        $lines = @(('H,' + (Clean $cs.Name 20)), ('C,' + (Clean $cpuInfo.Name 26)), ('G,' + (Clean $card.Name 26))) + $lines
+        $lines = @(('H,' + (Clean $cs.Name 20)), ('C,' + (Clean $cpuInfo.Name 26)), ('G,' + (Clean $card.Name 26)), (Get-TempLine)) + $lines
     }
     $idleLine = Get-IdleLine $tick
     if ($idleLine) { $lines += $idleLine }

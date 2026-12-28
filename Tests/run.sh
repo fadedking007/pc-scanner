@@ -19,5 +19,5 @@ python3 "$here/mod_test.py" && echo "BeamNG mod: ran, read the lines above" || c
 python3 "$here/nav_test.py" && echo "Navigation: ran, read the lines above" || code=1
 if command -v pwsh > /dev/null; then for f in PC_Scanner Installer; do
     F="$here/../Files/$f.ps1" pwsh -NoProfile -Command '$e=$null;$t=$null;[void][Management.Automation.Language.Parser]::ParseFile($env:F,[ref]$t,[ref]$e);"$(Split-Path $env:F -Leaf): $($e.Count) syntax errors"'
-done; pwsh -NoProfile -File "$here/cable_test.ps1" || code=1; pwsh -NoProfile -File "$here/port_test.ps1" || code=1; pwsh -NoProfile -File "$here/force_test.ps1" || code=1; pwsh -NoProfile -File "$here/version_test.ps1" || code=1; pwsh -NoProfile -File "$here/route_test.ps1" || code=1; else echo "pwsh is missing, so the PC program was not tested"; fi
+done; pwsh -NoProfile -File "$here/cable_test.ps1" || code=1; pwsh -NoProfile -File "$here/port_test.ps1" || code=1; pwsh -NoProfile -File "$here/force_test.ps1" || code=1; pwsh -NoProfile -File "$here/version_test.ps1" || code=1; pwsh -NoProfile -File "$here/temp_test.ps1" || code=1; pwsh -NoProfile -File "$here/route_test.ps1" || code=1; else echo "pwsh is missing, so the PC program was not tested"; fi
 exit $code

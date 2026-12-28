@@ -379,4 +379,7 @@ function Start-Installer {
     if (-not $Remove -and -not @($results | Where-Object { $_.State -ne 'OK' }).Count) { Write-Host '  All done! Open PC Scanner on your Flipper.' -ForegroundColor Green; Write-Host '' }
 }
 
+# A special version of the PC program has extra files. An ordinary update would take away what they're for.
+if ($Update -and (Test-Path -Path (Join-Path $program '*.bin'))) { exit }
+
 if ($MyInvocation.InvocationName -ne '.') { Start-Installer }

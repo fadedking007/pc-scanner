@@ -158,6 +158,7 @@ To look for one right away, right-click the orange gauge near the clock and pick
 
 | Version | |
 |---|---|
+| **6.7** | Finds the real CPU temperature: reads LibreHardwareMonitor, HWiNFO, Core Temp, MSI Afterburner, AIDA64 and GPU-Z, spots fake sensors, and shows the source on the start-up screen |
 | **6.6** | A picture and a description for the mod in BeamNG's Mods menu |
 | **6.5** | Low, med and high for the leaning and bumps |
 | **6.4** | The dashboard leans with the g-forces and feels bumps and landings |
@@ -203,7 +204,9 @@ Open an [issue](https://github.com/fadedking007/pc-scanner/issues) and say what 
 
 ## Good to know
 
-- **CPU temperature** comes from Windows, and some PCs only give a rough number or none. For the real sensor, run [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) and PC Scanner uses it by itself.
+- **CPU temperature:** Windows doesn't let normal programs read the CPU's own sensor, and on many desktops the one it does share is made up and never changes. So PC Scanner looks for a program that has the real one: LibreHardwareMonitor, HWiNFO, Core Temp, MSI Afterburner, AIDA64 or GPU-Z, and the sensors of some HP and Dell office PCs. Leave one of them open and PC Scanner uses it by itself. The start-up screen on the Flipper shows which one. If there's none, it says "no temp" instead of a wrong number.
+  - [Core Temp](https://www.alcpu.com/CoreTemp/) works without changing anything.
+  - **LibreHardwareMonitor** needs **Options > Remote Web Server > Run**, **HWiNFO** needs **Shared Memory Support**, **MSI Afterburner** needs **CPU temperature** in its Monitoring settings, and **AIDA64** needs **shared memory** under External Applications.
 - **Speed limits and the mini map** come from the roads that BeamNG's traffic uses. Some dirt paths are missing, and the limits may not match the signs in the game.
 - **Navigation** uses the route that BeamNG picked. The turns are worked out from the shape of the roads, so an odd junction can get an odd sign. The time left goes by the speed limits.
 - **Crashes** in the BeamNG recap are a guess, based on sudden jumps in damage.

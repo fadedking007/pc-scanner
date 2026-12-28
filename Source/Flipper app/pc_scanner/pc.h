@@ -4,8 +4,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "6.6"
-#define BOOT_FRAMES 38 // tenths of a second, about
+#define APP_VERSION "6.7"
+// How long the start-up screen stays, in tenths of a second, about. A bit longer with the line about temperatures.
+#define BOOT_FRAMES(p) ((p)->temps[0] ? 44 : 38)
 #define PAGES 10
 #define PAGE_GRAPH 3
 #define PAGE_GAME 4
@@ -400,6 +401,7 @@ typedef struct {
     // Start-up screen
     bool booting, sweep;
     uint32_t boot_frame;
+    char temps[24]; // how the PC gets its temperatures, "-" if it can't, or empty if it never said
 } Pc;
 
 typedef struct {

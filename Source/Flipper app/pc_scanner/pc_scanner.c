@@ -532,7 +532,7 @@ int32_t pc_scanner_app(void* arg) {
             if(p->needle[0] > 97 && p->needle[1] > 97) p->sweep = false;
             p->frame++;
         }
-        if(p->booting && p->frame - p->boot_frame >= BOOT_FRAMES) pc_boot_end(p);
+        if(p->booting && p->frame - p->boot_frame >= BOOT_FRAMES(p)) pc_boot_end(p);
         if(!p->live) p->booting = false;
         if(p->job == JobSending && p->frame - p->job_frame > 80) {
             p->job = JobFailed;

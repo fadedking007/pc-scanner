@@ -620,8 +620,9 @@ static const char* after(const char* s, const char* brand) {
 }
 
 static void page_boot(Canvas* c, const Pc* p) {
-    static const char* const names[] = {"Link", "PC", "CPU", "GPU", "RAM"};
+    static const char* const names[] = {"Link", "PC", "CPU", "GPU", "Temp", "RAM"};
     int age = p->frame - p->boot_frame;
+    const int rows = p->temps[0] ? 6 : 5, step = p->temps[0] ? 8 : 9; // an older PC program doesn't say
     char ram[24], t[16];
     snprintf(ram, sizeof(ram), "%s GB", tenths(t, sizeof(t), p->v[VRamTotal]));
     const char* const values[] = {
@@ -629,6 +630,7 @@ static void page_boot(Canvas* c, const Pc* p) {
         p->host,
         after(p->cpu, "Intel Core "),
         after(p->gpu, "NVIDIA "),
+        p->temps[0] == '-' ? "" : p->temps,
         p->v[VRamTotal] == NONE ? "" : ram,
     };
     canvas_draw_box(c, 0, 0, 128, 11);
@@ -636,14 +638,14 @@ static void page_boot(Canvas* c, const Pc* p) {
     canvas_set_font(c, FontPrimary);
     canvas_draw_str(c, 3, 9, "PC SCANNER");
     canvas_set_font(c, FontSecondary);
-    right(c, 125, 9, age >= 30 ? "READY" : "v" APP_VERSION);
+    right(c, 125, 9, age >= rows * 6 ? "READY" : "v" APP_VERSION);
     canvas_set_color(c, ColorBlack);
     // One line every 0.6 seconds, ticked off a moment after it appears
-    for(int i = 0; i < 5 && age >= i * 6; i++) {
-        int y = 20 + i * 9;
-        bool known = values[i][0];
-        canvas_draw_str(c, 1, y, names[i]);
-        fit(c, 26, y, 86, known ? values[i] : "not found");
+    for(int i = 0; i < rows && age >= i * 6; i++) {
+        int y = (rows == 6 ? 19 : 20) + i * step, k = rows == 5 && i == 4 ? 5 : i;
+        bool known = values[k][0];
+        canvas_draw_str(c, 1, y, names[k]);
+        fit(c, rows == 6 ? 28 : 26, y, rows == 6 ? 88 : 86, known ? values[k] : "not found");
         if(age < i * 6 + 3)
             right(c, 127, y, age % 2 ? "." : "..");
         else if(known) {
@@ -654,9 +656,9 @@ static void page_boot(Canvas* c, const Pc* p) {
         } else
             right(c, 127, y, "--");
     }
-    int w = age > 30 ? 126 : age * 126 / 30;
-    canvas_draw_frame(c, 0, 59, 128, 5);
-    if(w > 0) canvas_draw_box(c, 1, 60, w, 3);
+    int w = age > rows * 6 ? 126 : age * 126 / (rows * 6);
+    canvas_draw_frame(c, 0, rows == 6 ? 61 : 59, 128, rows == 6 ? 3 : 5);
+    if(w > 0) canvas_draw_box(c, 1, rows == 6 ? 62 : 60, w, rows == 6 ? 1 : 3);
 }
 
 static void page_warn(Canvas* c, const Pc* p) {
