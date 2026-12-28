@@ -544,6 +544,10 @@ int32_t pc_scanner_app(void* arg) {
         char reply[64];
         int reply_len;
         bool asking = p->job == JobSending;
+        // The PC only sends the mini map while someone is looking at it
+        const char* map = p->page != PAGE_DRIVE || p->drive.view != VIEW_MAP ? "" :
+                          p->drive.map.roads[p->drive.map.now].id            ? " map1" :
+                                                                               " map0";
         if(asking) {
             reply_len = snprintf(reply, sizeof(reply), "DO,%d,%u", p->fix, p->job_id);
             uint8_t sum = 0;
@@ -552,7 +556,7 @@ int32_t pc_scanner_app(void* arg) {
                 snprintf(reply + reply_len, sizeof(reply) - reply_len, "*%02X PCSCAN3\r\n", sum);
         } else {
             // Which firmware this is for and which version it is, so the PC can offer the right update
-            reply_len = snprintf(reply, sizeof(reply), "PCSCAN3 %u " APP_VERSION " page=%u\r\n", api_major, p->page);
+            reply_len = snprintf(reply, sizeof(reply), "PCSCAN3 %u " APP_VERSION "%s page=%u\r\n", api_major, map, p->page);
         }
         // Over Bluetooth the PC looks at this by itself
         char text[64];
@@ -567,7 +571,7 @@ int32_t pc_scanner_app(void* arg) {
             if(asking)
                 snprintf(text, sizeof(text), "%s", reply);
             else
-                snprintf(text, sizeof(text), "PCSCAN3 %u " APP_VERSION "\r\n", api_major);
+                snprintf(text, sizeof(text), "PCSCAN3 %u " APP_VERSION "%s\r\n", api_major, map);
         }
         if(u->state != UpdateOff) reply_len = snprintf(reply, sizeof(reply), "%s", text);
         size_t ble_n = strlen(text);

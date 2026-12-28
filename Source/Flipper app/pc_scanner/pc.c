@@ -145,6 +145,12 @@ bool pc_parse(Pc* p, char* line) {
             }
         }
         return false;
+    case 'Y':
+        road_line(p, s);
+        return false;
+    case 'O':
+        place_line(p, s);
+        return false;
     case 'P':
         force_line(p, s);
         return false;

@@ -13,7 +13,8 @@ sensors={gx=0,gy=0,gz=-9.81,gx2=0,gy2=0,gz2=-9.81}
 settings={getValue=function() return "imperial" end}
 objectId=1234; v={data={information={name="Ibishu Covet|X"}}}
 wheels={wheelCount=4,wheels={}}; for i=0,3 do wheels.wheels[i]={contactMaterialID1=4,contactMaterialID2=-1} end
-obj={getRealdt=function() return nowdt end,getGroundSpeed=function() return 20 end,getGravity=function() return -9.81 end}
+obj={getRealdt=function() return nowdt end,getGroundSpeed=function() return 20 end,getGravity=function() return -9.81 end,getPosition=function() return pos end,getDirectionVector=function() return dir end}
+pos={x=0,y=0,z=0}; dir={x=0,y=1,z=0}; mapmgr={requestMap=function() asked=(asked or 0)+1 end}
 playerInfo={firstPlayerSeated=true}; logs={}; log=function(a,b,c) logs[#logs+1]=c end
 ''')
 M=L.execute(open(MOD).read())
@@ -44,7 +45,7 @@ function drive(secs,f)
   for i=1,150 do go(0,0,0,0) end; sent={}
   for i=1,secs*60 do go(i/60,f(i/60)) end
   local hit,side,count=0,0,0
-  for _,m in ipairs(sent) do local a,b,c,h=m:match("PCSCANDRIVE.*|(%-?%d+)|(%-?%d+)|(%-?%d+)|(%d+) %->"); if h then count=count+1; hit=math.max(hit,tonumber(h)); side=math.max(side,math.abs(tonumber(a))) end end
+  for _,m in ipairs(sent) do local a,b,c,h=m:match("PCSCANDRIVE.*|(%-?%d+)|(%-?%d+)|(%-?%d+)|(%d+)|%-?%d+|%-?%d+|%d+ %->"); if h then count=count+1; hit=math.max(hit,tonumber(h)); side=math.max(side,math.abs(tonumber(a))) end end
   return hit,side,count
 end
 math.randomseed(3) N=function(k) return (math.random()-0.5)*2*k end""")
@@ -61,4 +62,51 @@ for name,want,f in (('hard corner, 1.6 g',False,'function(t) return math.min(t/0
     hit,side,count=L.eval('drive(3,%s)'%f); ok=(hit>0)==want; bad+=not ok
     print('ok  ' if ok else 'FAIL',name,'-> crash %.1f g, side %.1f g, %d messages'%(hit/100,side/100,count))
 print('still running:',not L.eval('#logs>1'))
+
+# The mini map: a pretend town with a grid of streets, a curved highway, a roundabout and a dead end
+r(r"""
+P,G,R={},{},{}
+function node(id,x,y,w) P[id]={x=x,y=y,z=0}; R[id]=w; G[id]=G[id] or {} end
+function link(a,b) G[a][b]={drivability=1}; if (a..b):len()%2==0 then G[b][a]=G[a][b] end end -- some are only listed once
+for i=0,8 do for j=0,8 do node("s"..i.."_"..j,i*90-360,j*90-360,4) end end
+for i=0,8 do for j=0,8 do if i<8 then link("s"..i.."_"..j,"s"..(i+1).."_"..j) end if j<8 then link("s"..i.."_"..j,"s"..i.."_"..(j+1)) end end end
+for i=0,300 do node("h"..i,-1500+i*10,420+60*math.sin(i/14),9) if i>0 then link("h"..(i-1),"h"..i) end end
+for i=0,23 do node("r"..i,500+25*math.cos(i*math.pi/12),25*math.sin(i*math.pi/12),5) end for i=0,23 do link("r"..i,"r"..((i+1)%24)) end
+link("s8_4","r12") node("d",560,300,2) node("d2",700,380,2) link("d","d2") link("r3","d")
+mapmgr.mapData={graph=G,positions=P,radius=R}; sent={}; pos={x=10,y=-20,z=0}; nowdt=1/60
+for i=1,200 do M.updateGFX(1/60) end""")
+import re
+def roads():
+    out={}
+    for x in L.globals().sent.values():
+        q=re.match(r'PCSCANROAD\|(\d+)\|(\d+)\|(\d+)\|(-?\d+)\|(-?\d+)\|(.*) -> 127',x)
+        if q: out.setdefault((q[1],q[3],q[4],q[5]),{})[int(q[2])]=q[6]
+    return out
+def lines(k,parts):
+    s=''.join(parts[i+1] for i in range(int(k[1]))); n=lambda a:((ord(a[0])-48)*64+ord(a[1])-48)/4-512
+    return [(n(s[i:])+int(k[2]),n(s[i+2:])+int(k[3]),n(s[i+4:])+int(k[2]),n(s[i+6:])+int(k[3]),ord(s[i+8])-48) for i in range(0,len(s),9)]
+def check(name,ok,info=''):
+    global bad; bad+=not ok; print('ok  ' if ok else 'FAIL',name,info)
+S=roads(); k=list(S)[0]; G=lines(k,S[k]); print(k,len(G),'roads')
+check('all parts are there',len(S[k])==int(k[1]))
+check('straight streets become one line',sum(1 for g in G if abs(g[0]-g[2])<1 or abs(g[1]-g[3])<1)>=16 and len(G)<80,len(G))
+def dist(px,py):
+    import math; b=1e9
+    for x1,y1,x2,y2,w in G:
+        dx,dy=x2-x1,y2-y1; t=max(0,min(1,((px-x1)*dx+(py-y1)*dy)/((dx*dx+dy*dy) or 1))); b=min(b,math.hypot(px-x1-t*dx,py-y1-t*dy))
+    return b
+import math
+far=max(dist(-1500+i*10,420+60*math.sin(i/14)) for i in range(301) if abs(-1500+i*10-10)<480 and abs(440+60*math.sin(i/14))<505)
+check('the curve is right to within 3 m',far<3,round(far,2)); check('widths',{8,18,10}<={g[4] for g in G},sorted({g[4] for g in G}))
+check('messages fit',max(len(x) for x in L.globals().sent.values() if 'ROAD' in x)<230)
+r('sent={}; pos.x=60; for i=1,60 do M.updateGFX(1/60) end'); check('nothing new after 50 m',not roads())
+r('pos.x=130; for i=1,10 do M.updateGFX(1/60) end'); check('new roads after 120 m',len(roads())==1 and list(roads())[0][2]=='130')
+r('sent={}; dir={x=1,y=0,z=0}; for i=1,10 do M.updateGFX(1/60) end'); check('faces east',any(re.search(r'\|520\|-80\|900 ->',x) for x in L.globals().sent.values()))
+r('mapmgr.mapData={}; for i=1,30 do M.updateGFX(1/60) end'); 
+r('sent={}'); M=L.execute(open(MOD).read()); L.globals().M=M; r('M.onExtensionLoaded(); mapmgr.mapData={graph=5}; for i=1,30 do M.updateGFX(1/60) end')
+check('a broken map stops only the map',any('PCSCANDRIVE' in x for x in L.globals().sent.values()) and any('no mini map' in str(x) for x in L.globals().logs.values()))
+r('sent={}; asked=0'); M=L.execute(open(MOD).read()); L.globals().M=M; r('mapmgr.mapData=nil; M.onExtensionLoaded(); for i=1,300 do M.updateGFX(1/60) end'); check('asks the game for the map once',L.globals().asked==1)
+if len(sys.argv)>1:
+    r('mapmgr.mapData={graph=G,positions=P,radius=R}; pos={x=-80,y=-60,z=0}; sent={}'); M=L.execute(open(MOD).read()); L.globals().M=M; r('M.onExtensionLoaded(); for i=1,100 do M.updateGFX(1/60) end')
+    open(sys.argv[1],'w').write('\n'.join(x.rsplit(' ->',1)[0] for x in L.globals().sent.values() if 'ROAD' in x))
 if bad: sys.exit(1)

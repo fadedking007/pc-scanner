@@ -33,7 +33,7 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '4.4'
+$version = '4.5'
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
 # Only one copy at a time
@@ -471,6 +471,8 @@ function Install-Newer {
 
 # Remembers which app is on the Flipper
 function Read-App([string]$said) {
+    $at = $said.LastIndexOf('PCSCAN3')
+    if ($at -ge 0) { $script:mapWant = if ($said.Substring($at) -match ' map([01])') { [int]$Matches[1] } else { -1 } }
     if ($said -match 'PCSCAN3 (\d{1,3}) (\d{1,3}\.\d{1,3})\b') { $script:app = @{ Api = [int]$Matches[1]; Version = $Matches[2] } }
 }
 
@@ -1099,6 +1101,45 @@ function Get-ForceLine {
     return $line
 }
 
+# The mini map. The mod sends the roads around the car in up to 12 pieces, which are only passed on while
+# the map is open on the Flipper. It says so itself: "map0" is open without roads, "map1" with.
+$script:place = ''          # where the car is
+$script:mapWant = -1        # what the Flipper said, or -1 if the map isn't open
+$script:roads = $null       # the newest pieces from the mod
+$script:roadQueue = New-Object Collections.Queue
+$script:roadsSent = ''
+$script:roadsWhen = [datetime]::MinValue
+$script:roadTurn = $false
+
+function Read-Road([string]$said) {
+    if ($said -notmatch '^PCSCANROAD\|((\d{1,2})\|(\d{1,2})\|(\d{1,2})\|(-?\d{1,6}\|-?\d{1,6}))\|([0-o]{0,144})$') { return }
+    $id = "$($Matches[2]) $($Matches[4]) $($Matches[5])"
+    if (-not $script:roads -or $script:roads.Id -ne $id) { $script:roads = @{ Id = $id; Count = [int]$Matches[4]; Lines = @{} } }
+    $script:roads.Lines[[int]$Matches[3]] = 'Y,' + $Matches[1].Replace('|', ',') + ',' + $Matches[6]
+}
+
+# The next line for the map, if it's open
+function Get-MapLine {
+    if ($script:mapWant -lt 0) { return $null }
+    $r = $script:roads
+    if ($r -and $r.Lines.Count -eq $r.Count) {
+        # New roads, or the Flipper still has none
+        $lost = $script:mapWant -eq 0 -and -not $script:roadQueue.Count -and ((Get-Date) - $script:roadsWhen).TotalSeconds -gt 4
+        if ($script:roadsSent -ne $r.Id -or $lost) {
+            $script:roadQueue.Clear()
+            foreach ($n in 1..$r.Count) { $script:roadQueue.Enqueue($r.Lines[$n]) }
+            $script:roadsSent = $r.Id
+            $script:roadsWhen = Get-Date
+        }
+    }
+    # They take turns, so the car keeps moving while roads are coming in
+    $script:roadTurn = -not $script:roadTurn
+    if ($script:roadTurn -and $script:roadQueue.Count) { $script:roadsWhen = Get-Date; return $script:roadQueue.Dequeue() }
+    $line = $script:place
+    $script:place = ''
+    return $line
+}
+
 # The newest message from the game, if there is one
 function Read-Gauge {
     $from = New-Object Net.IPEndPoint ([Net.IPAddress]::Any), 0
@@ -1110,7 +1151,8 @@ function Read-Gauge {
         if ($b.Length -eq 92 -or $b.Length -eq 96) { $newest = $b }
         elseif ($b.Length -lt 300 -and $b[0] -eq 80) {
             $said = [Text.Encoding]::ASCII.GetString($b)
-            if ($said -match '^PCSCANDRIVE((\|-?\d{1,9}){11})((\|-?\d{1,6}){4})?$') {
+            if ($said -match '^PCSCANDRIVE((\|-?\d{1,9}){11})((\|-?\d{1,6}){4})?((\|-?\d{1,8}){3})?$') {
+                if ($Matches[5]) { $script:place = 'O' + $Matches[5].Replace('|', ',') }
                 $drive = $Matches[1]
                 if ($Matches[3]) {
                     $g = $Matches[3].Substring(1).Split('|')
@@ -1118,7 +1160,7 @@ function Read-Gauge {
                     # Several messages can be waiting, so the crash in an older one mustn't get lost
                     $script:hit = [math]::Max($script:hit, [int]$g[3])
                 }
-            } else { Read-Extra $said }
+            } elseif ($said.StartsWith('PCSCANROAD')) { Read-Road $said } else { Read-Extra $said }
         }
     }
     if ($drive) {
@@ -1190,6 +1232,8 @@ function Send-Driving([int]$ms, [scriptblock]$send) {
                 & $send $line
                 $g = Get-ForceLine
                 if ($g) { & $send $g }
+                $map = Get-MapLine
+                if ($map) { & $send $map }
                 $more = Get-ExtraLine
                 if ($more) { & $send $more }
             }
@@ -1379,7 +1423,7 @@ while (-not $script:stop) {
         Set-LinkFile $(if ($port) { 'usb' } else { 'bluetooth' })
         if ($ble) { Send-Mail $ble }
         # Asking takes a moment, so it's done less often while driving
-        if ($ble -and (-not $driving -or $tick % 4 -eq 0)) {
+        if ($ble -and (-not $driving -or $tick % 2 -eq 0)) {
             # Not being able to read requests shouldn't stop the readings
             $asked = ''
             try { $asked = Read-Ble $ble } catch {

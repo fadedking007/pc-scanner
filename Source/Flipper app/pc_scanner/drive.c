@@ -848,14 +848,39 @@ static void view_force(Canvas* c, const Pc* p) {
         canvas_draw_line(c, from + i - 1, gy - all[i - 1] * gh / full, from + i, gy - all[i] * gh / full);
 }
 
+static void view_map(Canvas* c, const Pc* p) {
+    map_draw(c, p);
+    // The corners get a clean background, so the roads don't run through the text
+    char s[8];
+    snprintf(s, sizeof(s), "%ld", (long)shown(p, p->drive.v[DSpeed]));
+    canvas_set_font(c, FontPrimary);
+    int w = canvas_string_width(c, s);
+    canvas_set_font(c, FontSecondary);
+    const char* unit = metric(p) ? "km/h" : "mph";
+    int all = w + 3 + canvas_string_width(c, unit);
+    canvas_set_color(c, ColorWhite);
+    canvas_draw_box(c, 0, 52, all + 2, 12);
+    canvas_draw_box(c, p->battery == NONE ? 118 : 101, 0, 27, 11);
+    canvas_set_color(c, ColorBlack);
+    canvas_draw_str(c, w + 3, 62, unit);
+    canvas_set_font(c, FontPrimary);
+    canvas_draw_str(c, 1, 62, s);
+    canvas_set_font(c, FontSecondary);
+    link_draw(c, p, 120, 1);
+    battery_draw(c, p, 118, 9);
+    if(drive_flash(p)) shift_box(c, 44, 0, 40, 11);
+}
+
 void drive_draw(Canvas* c, const Pc* p) {
     static void (*const views[DRIVE_VIEWS])(Canvas*, const Pc*) = {
-        view_race, view_dial, view_car, view_codes, view_best, view_force};
+        view_race, view_dial, view_car, view_codes, view_best, view_force, view_map};
     const Drive* d = &p->drive;
     if(d->count && d->state != DriveClosed) {
         views[d->view](c, p);
         // The title bar has room in the corner, unless the shift light is on. The gauges have a gap.
-        if(d->view > 1) {
+        if(d->view == VIEW_MAP) {
+            // has its own
+        } else if(d->view > 1) {
             canvas_set_color(c, ColorWhite);
             if(!drive_shift(p)) {
                 link_draw(c, p, 119, 1);

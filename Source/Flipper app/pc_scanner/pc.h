@@ -4,13 +4,16 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "4.4"
+#define APP_VERSION "4.5"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
 #define PAGE_GAME 4
 #define PAGE_DRIVE 5
 #define VIEW_CODES 3 // on the drive page
+#define VIEW_MAP 6
+#define MAP_PART 16 // roads in one message
+#define MAP_ROADS (12 * MAP_PART)
 #define CAR_CODES 18
 #define G_POINTS 60 // 6 seconds
 #define JOLT_MS 1100
@@ -18,7 +21,7 @@
 #define PAGE_CODES 6
 #define PAGE_SETTINGS 8
 #define PAGE_QUIT 9
-#define DRIVE_VIEWS 6
+#define DRIVE_VIEWS 7
 #define TRIP_CARS 6
 #define HIST 104
 #define CODES 13
@@ -151,6 +154,26 @@ typedef enum {
     RunGoing,
 } Run;
 
+// The roads around one spot. Everything is in 1/4 meters.
+typedef struct {
+    uint8_t id; // 0 if there's nothing here
+    uint8_t parts;
+    uint16_t got; // which parts are in, one bit each
+    int32_t x, y; // the spot
+    uint16_t count;
+    int16_t road[MAP_ROADS][4]; // from x, y to x, y
+    uint8_t width[MAP_ROADS]; // meters
+} Roads;
+
+typedef struct {
+    Roads roads[2]; // one to look at, and one that's being filled
+    uint8_t now;
+    bool placed; // the game says where the car is
+    int32_t x, y, way; // way is in 1/10 degrees from north
+    uint32_t when;
+    float zoom; // meters in one dot
+} Map;
+
 typedef struct {
     int32_t v[DCount];
     uint32_t count;
@@ -179,6 +202,7 @@ typedef struct {
     int16_t left[G_POINTS], ahead[G_POINTS]; // the last few seconds, oldest first
     uint8_t points;
     int32_t g_up, g_max, g_hit;
+    Map map;
     uint32_t flash; // how far into a beat the shift light is, 60000 is a whole one
     uint32_t clock, jolt_ms; // now, and when the last crash was
     uint8_t jolt; // how far it moves the dashboard, 0 for not at all
@@ -341,6 +365,9 @@ bool drive_flash(const Pc* p);
 // Tells the dashboard what time it is, in ms
 void drive_tick(Pc* p, uint32_t now);
 void force_line(Pc* p, const char* s);
+void road_line(Pc* p, const char* s);
+void place_line(Pc* p, const char* s);
+void map_draw(Canvas* c, const Pc* p);
 // True for a second after a crash
 bool drive_jolting(const Pc* p);
 // A USB or Bluetooth symbol, 7 dots wide and 9 high
