@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "6.3"
+#define APP_VERSION "6.4"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -106,6 +106,7 @@ typedef enum {
     SetBrakeHot, // from how many C a brake is hot
     SetBrakeCritical,
     SetBrakes, // say when one is critical on the other dashboard screens, 2 also buzzes
+    SetLean, // the dashboard leans with the g-forces, and bumps and landings move it
     SetCount,
     SetTest = SetCount, // a button at the end of the list, not a setting
     SetShow, // also a button: the screen saver right now
@@ -306,6 +307,7 @@ typedef struct {
     uint32_t flash; // how far into a beat the shift light is, 60000 is a whole one
     uint32_t clock, jolt_ms; // now, and when the last crash was
     uint8_t jolt; // how far it moves the dashboard, 0 for not at all
+    float lean[2], push_v[2]; // how far it leans to the right and down in dots, and how fast that changes
     uint32_t shakes; // moves the shake on, faster than the game sends anything
 } Drive;
 
@@ -521,7 +523,11 @@ void nav_draw(Canvas* c, const Pc* p, bool metric, int ox, int oy);
 bool nav_hint(Canvas* c, const Pc* p, bool metric, int x, int y, int w);
 // True for a second after a crash
 bool drive_jolting(const Pc* p);
-// How far the crash shake moves things right now, to the right or down
+// True while the dashboard is swinging because of the g-forces
+bool drive_swinging(const Pc* p);
+// Like canvas_draw_line, but it may start or end off the screen
+void line_draw(Canvas* c, int x1, int y1, int x2, int y2);
+// How far the crash shake and the leaning move things right now, to the right or down. Can be below zero.
 int drive_heave(const Pc* p, bool down);
 // True on the screens that shake
 bool drive_shakes(const Pc* p);

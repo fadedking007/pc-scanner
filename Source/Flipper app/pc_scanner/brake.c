@@ -54,9 +54,9 @@ static void mid(Canvas* c, int x, int y, const char* s) {
 // A little "!" in a triangle, 9 dots wide and 8 high. hole is the color of the "!".
 static void warning(Canvas* c, int x, int y, Color ink, Color hole) {
     canvas_set_color(c, ink);
-    for(int i = 0; i < 8; i++) canvas_draw_line(c, x + 4 - (i + 1) / 2, y + i, x + 4 + (i + 1) / 2, y + i);
+    for(int i = 0; i < 8; i++) line_draw(c, x + 4 - (i + 1) / 2, y + i, x + 4 + (i + 1) / 2, y + i);
     canvas_set_color(c, hole);
-    canvas_draw_line(c, x + 4, y + 2, x + 4, y + 4);
+    line_draw(c, x + 4, y + 2, x + 4, y + 4);
     canvas_draw_dot(c, x + 4, y + 6);
     canvas_set_color(c, ink);
 }

@@ -31,7 +31,7 @@
 #define OLD_FILE APP_DATA_PATH("previous.fap")
 #define SETTINGS_PATH APP_DATA_PATH("settings.bin")
 #define SETTINGS_MAGIC 0x5C
-#define SETTINGS_VERSION 12
+#define SETTINGS_VERSION 13
 #define SETTINGS_V1_SIZE 13 // before the start-up screen was added
 #define SETTINGS_V2_SIZE 14 // before game mode was added
 #define SETTINGS_V3_SIZE 17 // before codes could be cleared
@@ -42,6 +42,7 @@
 #define SETTINGS_V8_SIZE 23 // before the screen saver
 #define SETTINGS_V9_SIZE 25 // before the navigation
 #define SETTINGS_V11_SIZE 27 // before the brakes
+#define SETTINGS_V12_SIZE 30 // before the leaning
 #define CLEARED_PATH APP_DATA_PATH("cleared.bin")
 
 static const NotificationMessage message_dim_on = {
@@ -356,6 +357,7 @@ int32_t pc_scanner_app(void* arg) {
     memcpy(saved, app->pc.set, sizeof(saved));
     if((saved_struct_load(
             SETTINGS_PATH, saved, sizeof(saved), SETTINGS_MAGIC, SETTINGS_VERSION) ||
+        saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V12_SIZE, SETTINGS_MAGIC, 12) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V11_SIZE, SETTINGS_MAGIC, 11) ||
         load_v10(saved) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V9_SIZE, SETTINGS_MAGIC, 9) ||
@@ -437,7 +439,7 @@ int32_t pc_scanner_app(void* arg) {
         InputEvent e;
         bool watched = last_ask && furi_get_tick() - last_ask < 2000;
         uint32_t wait = app->pc.update.state == UpdateReceiving ? 20 :
-                        (drive_pull(&app->pc) || drive_jolting(&app->pc) || drive_shift(&app->pc)) ? 10 :
+                        (drive_pull(&app->pc) || drive_swinging(&app->pc) || drive_jolting(&app->pc) || drive_shift(&app->pc)) ? 10 :
                         app->pc.drive.state == DriveOn          ? 15 :
                         watched                                 ? 8 :
                         app->pc.saver && !saver_dark(&app->pc)  ? 50 :
@@ -490,7 +492,7 @@ int32_t pc_scanner_app(void* arg) {
         if(drove) last_drive = now;
         // About 45 times a second. Any faster and the screen only smears it.
         bool shook = now - last_shake >= 20 && drive_shakes(p) &&
-                     (drive_jolting(p) || (p->drive.view < 2 && p->set[SetShake] == SHAKE_FAST && drive_pull(p)));
+                     (drive_jolting(p) || drive_swinging(p) || (p->drive.view < 2 && p->set[SetShake] == SHAKE_FAST && drive_pull(p)));
         bool blinked = drive_flash(p) != was_lit && p->page == PAGE_DRIVE;
         if(shook) {
             last_shake = now;

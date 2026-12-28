@@ -112,6 +112,16 @@ end
 
 -- A crash is a sudden spike in the g-forces. Corners and braking build up slowly, so the smoothed
 -- numbers keep up with them and there's no difference to see. New damage makes it more certain.
+local bump, lastUp = 0, 0
+local function feelBump()
+  -- Above zero when the car gets light, like in the air. Far below zero when it lands. The biggest one since
+  -- the last message counts, over two frames so that a single odd reading doesn't.
+  local up = (sensors.gz - obj:getGravity()) / 9.81
+  local both = (up + lastUp) / 2
+  lastUp = up
+  if calm <= 0 and both == both and math.abs(both) > math.abs(bump) then bump = math.max(-50, math.min(50, both)) end
+end
+
 local function feelCrash(dt)
   local damage = beamstate.damage or 0
   hurt = damage > lastDamage + 50 and 0 or hurt + dt
@@ -867,16 +877,17 @@ local function sendDrive()
     math.max(0, whole(e.gearIndex, 1) + 1), math.abs(whole(e.wheelspeed or e.airspeed, 100)), math.max(0, whole(e.rpm, 1)),
     whole(e.turboBoost, 100 / 14.504), whole(e.watertemp, 1), whole(e.fuel, 100), whole(e.oiltemp, 1), lights,
     whole(e.throttle, 100), whole(e.brake, 100), whole(e.clutch, 100),
-    -- g-forces in 1/100 g: to the left, forward, up, and the crash since the last message
-    whole(sensors.gx2, 100 / 9.81), whole(-sensors.gy2, 100 / 9.81), whole(sensors.gz2 - obj:getGravity(), 100 / 9.81), whole(hit, 100),
+    -- g-forces in 1/100 g: to the left, forward, the biggest bump and the crash since the last message
+    whole(sensors.gx2, 100 / 9.81), whole(-sensors.gy2, 100 / 9.81), whole(bump, 100), whole(hit, 100),
     -- where the car is in 1/4 meters, and which way it points in 1/10 degrees from north
     whole(place.x, 4), whole(place.y, 4), whole(math.deg(math.atan2(way.x, way.y)) % 360, 10) % 3600), "127.0.0.1", 4444)
-  hit = 0
+  hit, bump = 0, 0
 end
 
 local function step(dt)
   updateJump(dt)
   feelCrash(dt)
+  feelBump()
   local real = obj:getRealdt()
   driveTimer = driveTimer + real
   if not mapFailed then
@@ -935,7 +946,7 @@ local function onReset()
   corners, brakeRest = nil, 0
   parts = {}
   jump = 0
-  hit, calm, lastDamage, hurt = 0, 1.5, 0, 9
+  hit, calm, lastDamage, hurt, bump = 0, 1.5, 0, 9, 0
 end
 
 local function onExtensionLoaded()

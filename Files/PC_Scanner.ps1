@@ -35,7 +35,7 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '6.3'
+$version = '6.4'
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
 # Only one copy at a time
@@ -1153,13 +1153,14 @@ function Get-DriveLine([byte[]]$b, [long]$ms) {
 # The g-forces go along ten times a second, and a crash right away
 $script:force = ''
 $script:hit = 0
+$script:bump = 0
 $script:forceClock = [Diagnostics.Stopwatch]::StartNew()
 
 function Get-ForceLine {
     if (-not $script:force -or (-not $script:hit -and $script:forceClock.ElapsedMilliseconds -lt 95)) { return $null }
     $line = "P,$($script:force),$($script:hit)"
     $script:force = ''
-    $script:hit = 0
+    $script:hit = $script:bump = 0
     $script:forceClock.Restart()
     return $line
 }
@@ -1276,7 +1277,9 @@ function Read-Gauge {
                 $drive = $Matches[1]
                 if ($Matches[3]) {
                     $g = $Matches[3].Substring(1).Split('|')
-                    $script:force = $g[0..2] -join ','
+                    # Bumps are short too, so the biggest one counts until it's sent
+                    if ([math]::Abs([int]$g[2]) -gt [math]::Abs($script:bump)) { $script:bump = [int]$g[2] }
+                    $script:force = "$($g[0]),$($g[1]),$($script:bump)"
                     # Several messages can be waiting, so the crash in an older one mustn't get lost
                     $script:hit = [math]::Max($script:hit, [int]$g[3])
                 }

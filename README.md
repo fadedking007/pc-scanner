@@ -45,7 +45,7 @@ It opens by itself once you're really playing, and gives you a recap when you qu
 
 It shows up by itself while BeamNG is open. Press up and down to switch screens. What you need while driving comes first: tachometer, map, round tachometer, brakes, g-forces, race timer, car info and car codes. It goes around in a circle, so the codes are one press up from the first one.
 
-- **Two tachometers** with speed, gear and warning lights. They shake when you accelerate hard, and get slammed around when you crash.
+- **Two tachometers** with speed, gear and warning lights. They shake when you accelerate hard, and get slammed around when you crash. The whole dash also **leans** with the g-forces, to the outside in corners, up on the brakes and back on the gas, and jumps and bumps push it up and down.
 - **Shift light** set to each car's real redline. It flashes faster as you get closer to the limiter.
 - **Speed limit** of the road you're on. The sign flashes when you're speeding, and stays dark from 20 mph over.
 - **Mini map** of the roads around you. It turns with the car and zooms out as you go faster. You can add coordinates.
@@ -57,6 +57,10 @@ It shows up by itself while BeamNG is open. Press up and down to switch screens.
 | G-forces and a crash | Clearing car codes |
 |---|---|
 | ![G-force meter](Pictures/g-force.gif) | ![Car codes](Pictures/car-codes.gif) |
+
+**The dash has weight.** Here it goes through a launch, a left and a right turn, hard braking, a jump and a bumpy road:
+
+![The dashboard leaning with the car](Pictures/lean.gif)
 
 <details>
 <summary>See all the dashboard screens</summary>
@@ -113,7 +117,7 @@ After 10 minutes without touching the PC's mouse or keyboard, a screen saver com
 
 Nearly everything can be changed or turned off on the Flipper itself, on the settings page.
 
-> **Sensitive to flashing lights?** The shift light flashes 2 to 5 times a second, on the screen and with the red LED. The speed limit sign flashes up to 5 times a second when you're speeding. Turn off **Shift light** and **Speed limit** in the settings, under **BeamNG**, and **Crash shake** and **Tach shake** if moving pictures bother you.
+> **Sensitive to flashing lights?** The shift light flashes 2 to 5 times a second, on the screen and with the red LED. The speed limit sign flashes up to 5 times a second when you're speeding. Turn off **Shift light** and **Speed limit** in the settings, under **BeamNG**, and **Crash shake**, **Tach shake** and **Lean and bumps** if moving pictures bother you.
 
 ## Updates
 

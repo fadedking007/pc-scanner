@@ -99,6 +99,11 @@ static bool cut(float* x1, float* y1, float* x2, float* y2) {
     return true;
 }
 
+void line_draw(Canvas* c, int x1, int y1, int x2, int y2) {
+    float e[4] = {x1, y1, x2, y2};
+    if(cut(&e[0], &e[1], &e[2], &e[3])) canvas_draw_line(c, e[0] + 0.5f, e[1] + 0.5f, e[2] + 0.5f, e[3] + 0.5f);
+}
+
 // The route is a thick line that starts at the car
 static void route(Canvas* c, const Pc* p, float x, float y, float si, float co, int cx, int cy, float size) {
     const Nav* n = &p->drive.nav;
@@ -216,10 +221,10 @@ void map_draw(Canvas* c, const Pc* p) {
     canvas_set_color(c, ColorBlack);
     for(int i = 0; i < 9; i++) {
         int half = i / 2;
-        canvas_draw_line(c, cx - half, cy - 4 + i, cx + half, cy - 4 + i);
+        line_draw(c, cx - half, cy - 4 + i, cx + half, cy - 4 + i);
     }
     canvas_set_color(c, ColorWhite);
-    canvas_draw_line(c, cx - 1, cy + 4, cx + 1, cy + 4);
+    line_draw(c, cx - 1, cy + 4, cx + 1, cy + 4);
     canvas_draw_dot(c, cx, cy + 3);
     // which way is north. The next turn needs that corner more.
     if(nav_state(p)) return;
@@ -228,6 +233,6 @@ void map_draw(Canvas* c, const Pc* p) {
     canvas_draw_circle(c, 9 + ox, 9 + oy, 8);
     canvas_set_font(c, FontSecondary);
     int nx = 9 + ox - (int)(5 * si + (si < 0 ? -0.5f : 0.5f)), ny = 9 + oy - (int)(5 * co + (co < 0 ? -0.5f : 0.5f));
-    canvas_draw_line(c, 9 + ox, 9 + oy, nx, ny);
+    line_draw(c, 9 + ox, 9 + oy, nx, ny);
     canvas_draw_disc(c, nx, ny, 1);
 }

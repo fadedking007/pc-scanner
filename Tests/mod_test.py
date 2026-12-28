@@ -63,6 +63,13 @@ for name,want,f in (('hard corner, 1.6 g',False,'function(t) return math.min(t/0
     print('ok  ' if ok else 'FAIL',name,'-> crash %.1f g, side %.1f g, %d messages'%(hit/100,side/100,count))
 print('still running:',not L.eval('#logs>1'))
 
+# Bumps: the biggest one since the last message, even if it only lasts two frames
+r('sent={}; nowdt=1/60 M.onReset() sensors.gz=-9.81 for i=1,120 do M.updateGFX(1/60) end')
+up=lambda s:(r('sent={}; '+s),[int(x.split('|')[14]) for x in L.globals().sent.values() if 'DRIVE' in x])[1]
+u=up('for i=1,30 do M.updateGFX(1/60) end'); bad+=set(u)!={0}; print('ok  ' if set(u)=={0} else 'FAIL','flat road, no bumps')
+u=up('for i=1,30 do sensors.gz=(i==9 or i==10) and -58.86 or -9.81 M.updateGFX(1/60) end'); ok=min(u)==-500 and u.count(-500)==1 and u[-1]==0; bad+=not ok; print('ok  ' if ok else 'FAIL','a landing is in one message',u)
+u=up('sensors.gz=0 for i=1,30 do M.updateGFX(1/60) end'); ok=u[-1]==100; bad+=not ok; print('ok  ' if ok else 'FAIL','light in the air',u[-1]); r('sensors.gz=-9.81')
+
 # The mini map: a pretend town with a grid of streets, a curved highway, a roundabout and a dead end
 r(r"""
 P,G,R={},{},{}

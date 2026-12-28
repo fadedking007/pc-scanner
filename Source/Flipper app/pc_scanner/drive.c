@@ -164,16 +164,60 @@ bool drive_jolting(const Pc* p) {
     return p->drive.jolt && p->set[SetCrash] && p->drive.clock - p->drive.jolt_ms < JOLT_MS;
 }
 
-// The crash shake: slow, wide swings that die out. It only goes right and down from where things
-// belong, because drawing doesn't work left of or above the screen.
+bool drive_swinging(const Pc* p) {
+    const float *v = p->drive.push_v, still = 5;
+    return p->set[SetLean] && drive_shakes(p) && (v[0] > still || v[0] < -still || v[1] > still || v[1] < -still);
+}
+
+// Gets close to most for very big ones, so that 1 g is easy to see and 5 g still fits
+static float soft(float g, float half, float most) {
+    return most * g / (half + (g < 0 ? -g : g));
+}
+
+// The dashboard hangs on springs. It goes where you'd be pushed: to the outside in a corner, up on the brakes,
+// down on the gas. Landing pushes it down, and it floats up a bit in the air.
+static void swing(Pc* p, uint32_t gap) {
+    Drive* d = &p->drive;
+    float want[2] = {0, 0};
+    if(!p->set[SetLean] || gap > 1000) {
+        memset(d->lean, 0, sizeof(d->lean));
+        memset(d->push_v, 0, sizeof(d->push_v));
+        return;
+    }
+    if(d->state == DriveOn && d->forces && d->points) {
+        float up = d->g_up / 100.0f;
+        want[0] = soft(d->left[d->points - 1] / 100.0f, 0.8f, 5.5f);
+        want[1] = soft(d->ahead[d->points - 1] / 100.0f, 0.8f, 4.5f);
+        // Every road is a bit bumpy, so small ones don't count
+        if(up < -0.35f) want[1] -= soft(up + 0.35f, 1.5f, 10);
+        if(up > 0.35f) want[1] -= soft(up - 0.35f, 0.8f, 4);
+    }
+    // Small steps, or the spring would get out of hand. It overshoots a little, and that's what feels heavy.
+    for(uint32_t left = gap > 200 ? 200 : gap; left;) {
+        uint32_t ms = left > 10 ? 10 : left;
+        left -= ms;
+        for(int i = 0; i < 2; i++) {
+            d->push_v[i] += ((want[i] - d->lean[i]) * 266 - d->push_v[i] * 16) * ms / 1000;
+            d->lean[i] += d->push_v[i] * ms / 1000;
+            float low = i ? -5 : -6, high = i ? 9 : 6;
+            if(d->lean[i] < low) d->lean[i] = low;
+            if(d->lean[i] > high) d->lean[i] = high;
+        }
+    }
+}
+
+// The crash shake: slow, wide swings that die out. It only goes right and down from where things belong.
+// The leaning goes both ways.
 int drive_heave(const Pc* p, bool down) {
-    if(!drive_jolting(p)) return 0;
+    float lean = p->set[SetLean] ? p->drive.lean[down] : 0;
+    int at = (int)(lean < 0 ? lean - 0.5f : lean + 0.5f);
+    if(!drive_jolting(p)) return at;
     uint32_t age = p->drive.clock - p->drive.jolt_ms;
     float left = 1.0f - (float)age / JOLT_MS;
     float size = p->drive.jolt * left * left * (down ? 1.0f : 0.6f);
     // 6 swings a second up and down and 4 from side to side, starting at the far end
     float turn = age * (down ? 6 : 4) * 6.2832f / 1000 + 1.5708f;
-    return (int)(size * (1 + pc_sine(turn)) / 2 + 0.5f);
+    return at + (int)(size * (1 + pc_sine(turn)) / 2 + 0.5f);
 }
 
 bool drive_line(Pc* p, const char* s) {
@@ -368,8 +412,8 @@ static void big(Canvas* c, int x, int y, int w, int h, int t, char ch) {
     if(on & 0x20) canvas_draw_box(c, x, y, t, half + t);
     if(on & 0x40) canvas_draw_box(c, x, y + half, w, t);
     for(int i = 0; i < t; i++) { // the slanted parts
-        if(ch == 'R') canvas_draw_line(c, x + i + t, y + half + t, x + w - t + i, y + h - 1);
-        if(ch == 'N') canvas_draw_line(c, x + i, y, x + w - t + i, y + h - 1);
+        if(ch == 'R') line_draw(c, x + i + t, y + half + t, x + w - t + i, y + h - 1);
+        if(ch == 'N') line_draw(c, x + i, y, x + w - t + i, y + h - 1);
     }
 }
 
@@ -421,6 +465,7 @@ void drive_tick(Pc* p, uint32_t now) {
     Drive* d = &p->drive;
     uint32_t gap = now - d->clock;
     d->clock = now;
+    swing(p, gap);
     // It always starts lit. Adding up the beats keeps it even while the speed changes.
     if(!drive_shift(p) || gap > 1000)
         d->flash = 0;
@@ -460,7 +505,7 @@ static void gear_box(Canvas* c, const Pc* p, int x, int y, int w, int h) {
 }
 
 static void turn_signal(Canvas* c, int x, int y, int way) {
-    for(int i = 0; i < 5; i++) canvas_draw_line(c, x + way * i, y - i, x + way * i, y + i);
+    for(int i = 0; i < 5; i++) line_draw(c, x + way * i, y - i, x + way * i, y + i);
 }
 
 // Little dashboard symbols. Each row is one line of dots, starting from the lowest bit.
@@ -603,8 +648,8 @@ static void view_race(Canvas* c, const Pc* p) {
     y += oy;
     canvas_draw_frame(c, ox, y, 128, 11);
     for(int x = 0; x < w; x++) // red line in solid, the rest in blocks
-        if(x % 6 != 5 || x * top >= red_from(d) * 126) canvas_draw_line(c, ox + 1 + x, y + 1, ox + 1 + x, y + 9);
-    for(int k = 1000; k < top; k += 1000) canvas_draw_line(c, ox + k * 126 / top, y + 11, ox + k * 126 / top, y + 13);
+        if(x % 6 != 5 || x * top >= red_from(d) * 126) line_draw(c, ox + 1 + x, y + 1, ox + 1 + x, y + 9);
+    for(int k = 1000; k < top; k += 1000) line_draw(c, ox + k * 126 / top, y + 11, ox + k * 126 / top, y + 13);
     gear_box(c, p, ox, 16 + oy, 28, 36);
     big_speed(c, p, 101 + ox, 17 + oy, 19, 34, 5);
     canvas_set_font(c, FontSecondary);
@@ -641,11 +686,11 @@ static void view_dial(Canvas* c, const Pc* p) {
         float a = from + sweep * i / 120, ca = pc_sine(a + 1.5708f), sa = pc_sine(a);
         canvas_draw_dot(c, cx + rnd(r * ca), cy + rnd(r * sa));
         if(i * top >= red_from(d) * 120)
-            canvas_draw_line(c, cx + rnd(r * ca), cy + rnd(r * sa), cx + rnd((r - 3) * ca), cy + rnd((r - 3) * sa));
+            line_draw(c, cx + rnd(r * ca), cy + rnd(r * sa), cx + rnd((r - 3) * ca), cy + rnd((r - 3) * sa));
     }
     for(int k = 0; k <= marks; k++) {
         float a = from + sweep * k / marks, ca = pc_sine(a + 1.5708f), sa = pc_sine(a);
-        canvas_draw_line(c, cx + rnd(r * ca), cy + rnd(r * sa), cx + rnd((r - 4) * ca), cy + rnd((r - 4) * sa));
+        line_draw(c, cx + rnd(r * ca), cy + rnd(r * sa), cx + rnd((r - 4) * ca), cy + rnd((r - 4) * sa));
         char s[8];
         snprintf(s, sizeof(s), "%d", k);
         if(k % every == 0) mid(c, cx + rnd((r - 9) * ca), cy + rnd((r - 9) * sa) + 4, s);
@@ -654,9 +699,9 @@ static void view_dial(Canvas* c, const Pc* p) {
     if(at < 0) at = 0;
     float a = from + sweep * (at > 1 ? 1 : at), ca = pc_sine(a + 1.5708f), sa = pc_sine(a);
     int tx = cx + rnd((r - 5) * ca), ty = cy + rnd((r - 5) * sa);
-    canvas_draw_line(c, cx, cy, tx, ty);
-    canvas_draw_line(c, cx + 1, cy, tx, ty);
-    canvas_draw_line(c, cx, cy + 1, tx, ty);
+    line_draw(c, cx, cy, tx, ty);
+    line_draw(c, cx + 1, cy, tx, ty);
+    line_draw(c, cx, cy + 1, tx, ty);
     canvas_draw_disc(c, cx, cy, 3);
     mid(c, cx, 63 + oy, "x1000");
     big_speed(c, p, 127 + ox, 1 + oy, 13, 24, 4);

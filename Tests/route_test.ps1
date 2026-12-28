@@ -28,4 +28,5 @@ Check 'broken messages are ignored' (-not $script:nav -and -not $script:routeQue
 $script:brakesSent = $script:brakes = ''; $script:brakeWant = $true; $script:brakeClock = [Diagnostics.Stopwatch]::StartNew()
 Say 'PCSCANBRAKE|412|-301|-300|20|8'; Say $drive; Start-Sleep -Milliseconds 220; [void](Read-Gauge); Check 'brakes go along' ((Get-BrakeLine) -ceq 'b,412,-301,-300,20,8')
 Say 'PCSCANBRAKE|415|-301|-300|20|8'; $script:brakeWant = $false; Start-Sleep -Milliseconds 220; [void](Read-Gauge); Check 'but less often when that screen is closed' ($null -eq (Get-BrakeLine))
+$script:bump = 0; Say $drive.Replace('|1|2|3|0|', '|1|2|-450|0|'); Say $drive; Start-Sleep -Milliseconds 20; [void](Read-Gauge); Check 'a short bump is not lost' ($script:force -eq '1,2,-450') $script:force
 exit $bad
