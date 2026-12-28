@@ -148,6 +148,9 @@ bool pc_parse(Pc* p, char* line) {
     case 'Y':
         road_line(p, s);
         return false;
+    case 'J':
+        limit_line(p, s);
+        return false;
     case 'O':
         place_line(p, s);
         return false;
@@ -223,8 +226,8 @@ bool pc_parse(Pc* p, char* line) {
     return true;
 }
 
-static const uint8_t set_default[SetCount] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 3, 3, 3, 3, 1, 1, 0, 1, 2, 1, 1, 1};
-static const uint8_t set_choices[SetCount] = {3, 2, 3, 3, 2, 2, 2, 2, 2, 6, 6, 5, 5, 2, 2, 3, 2, 4, 2, 3, 2};
+static const uint8_t set_default[SetCount] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 3, 3, 3, 3, 1, 1, 0, 1, 2, 1, 1, 1, 0, 1};
+static const uint8_t set_choices[SetCount] = {3, 2, 3, 3, 2, 2, 2, 2, 2, 6, 6, 5, 5, 2, 2, 3, 2, 4, 2, 3, 2, 2, 2};
 
 void pc_defaults(Pc* p) {
     memcpy(p->set, set_default, sizeof(p->set));
@@ -243,11 +246,42 @@ static void warn_reset(Pc* p) {
     p->testing = false;
 }
 
-Setting pc_row(uint8_t row) {
-    static const uint8_t rows[SetRows] = {
-        SetLight, SetDark, SetTemps, SetFlip, SetBoot, SetGame, SetSpeed, SetShift, SetShake, SetCrash, SetReturn, SetLow, SetWarn, SetBuzz, SetFlash, SetMessage,
-        SetRed, SetCpuTemp, SetGpuTemp, SetCpuUse, SetGpuUse, SetTest};
-    return rows[row < SetRows ? row : 0];
+static const uint8_t folder_rows[FOLDERS][12] = {
+    {SetLight, SetDark, SetFlip, SetBoot, SetNone},
+    {SetTemps, SetReturn, SetGame, SetNone},
+    {SetSpeed, SetLimit, SetShift, SetShake, SetCrash, SetPlace, SetNone},
+    {SetLow, SetWarn, SetBuzz, SetFlash, SetMessage, SetRed, SetCpuTemp, SetGpuTemp, SetCpuUse, SetGpuUse, SetTest, SetNone},
+};
+
+uint8_t pc_rows(uint8_t folder) {
+    if(!folder || folder > FOLDERS) return FOLDERS;
+    uint8_t n = 0;
+    while(folder_rows[folder - 1][n] != SetNone) n++;
+    return n;
+}
+
+Setting pc_row(uint8_t folder, uint8_t row) {
+    return folder && folder <= FOLDERS && row < pc_rows(folder) ? folder_rows[folder - 1][row] : SetNone;
+}
+
+void pc_open(Pc* p) {
+    if(!p->folder) {
+        p->folder = 1 + p->set_sel % FOLDERS;
+        p->set_sel = 0;
+        return;
+    }
+    Setting s = pc_row(p->folder, p->set_sel);
+    if(s == SetTest)
+        pc_warn_test(p);
+    else if(s < SetCount)
+        pc_next(p, s);
+}
+
+bool pc_close(Pc* p) {
+    if(p->page != PAGE_SETTINGS || !p->folder) return false;
+    p->set_sel = p->folder - 1;
+    p->folder = 0;
+    return true;
 }
 
 bool pc_page_shown(const Pc* p, uint8_t page) {
@@ -287,6 +321,7 @@ void pc_turn(Pc* p, int way) {
     do p->page = (p->page + PAGES + way) % PAGES;
     while(!pc_page_shown(p, p->page));
     if(from == PAGE_GAME) p->game.recap = false; // seen it
+    if(from == PAGE_SETTINGS) p->folder = p->set_sel = 0;
 }
 
 void pc_boot_end(Pc* p) {

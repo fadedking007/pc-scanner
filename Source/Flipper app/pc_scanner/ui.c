@@ -553,29 +553,54 @@ static const char* set_value(const Pc* p, int s, char* t, size_t n) {
     return t;
 }
 
+static void folder_icon(Canvas* c, int x, int y) {
+    canvas_draw_line(c, x + 1, y, x + 3, y);
+    canvas_draw_frame(c, x, y + 1, 10, 7);
+}
+
 static void page_settings(Canvas* c, const Pc* p) {
+    // By setting, in the order of the list in pc.h
     static const char* const names[SetRows] = {
-        "Backlight", "Dark screen", "Temps in", "Auto-flip", "WARNINGS", "- Buzz", "- Flash", "- Message",
-        "- Red light", "- CPU temp", "- GPU temp", "- CPU use", "- GPU use", "Boot screen", "Game mode", "Speed in", "Shift light", "Codes return", "Low battery", "Tach shake", "Crash shake", "Test warning"};
+        "Backlight", "Dark screen", "Temps in", "Auto-flip", "Warnings", "- Buzz", "- Flash", "- Message",
+        "- Red light", "- CPU temp", "- GPU temp", "- CPU use", "- GPU use", "Boot screen", "Game mode", "Speed in", "Shift light", "Codes return", "Low battery", "Tach shake", "Crash shake", "Coordinates", "Speed limit", "Test warning"};
+    static const char* const folders[FOLDERS] = {"Screen", "PC and games", "BeamNG", "Warnings"};
+    static const char* const titles[FOLDERS + 1] = {"SETTINGS", "SCREEN", "PC", "BEAMNG", "WARNINGS"};
     char t[40];
-    header(c, p, "SETTINGS");
-    int top = p->set_sel < 2 ? 0 : p->set_sel - 2;
-    if(top > SetRows - 5) top = SetRows - 5;
-    for(int i = 0; i < 5; i++) {
-        int row = top + i, s = pc_row(row), y = 13 + i * 10;
-        const char* v = set_value(p, s, t, sizeof(t));
-        if(row == p->set_sel) {
-            canvas_draw_rbox(c, 0, y, 124, 10, 1);
+    uint8_t folder = p->folder <= FOLDERS ? p->folder : 0, rows = pc_rows(folder);
+    int sel = p->set_sel < rows ? p->set_sel : rows - 1;
+    header(c, p, titles[folder]);
+    int top = sel < 2 ? 0 : sel - 2;
+    if(top > rows - 5) top = rows - 5;
+    if(top < 0) top = 0;
+    int wide = rows > 5 ? 124 : 128; // room for the scroll bar
+    for(int i = 0; i < 5 && top + i < rows; i++) {
+        int row = top + i, y = 13 + i * 10;
+        if(row == sel) {
+            canvas_draw_rbox(c, 0, y, wide, 10, 1);
             canvas_set_color(c, ColorWhite);
-            ok_icon(c, 121 - canvas_string_width(c, v) - 8, y + 5);
         }
-        canvas_draw_str(c, 3, y + 8, names[s]);
-        right(c, 121, y + 8, v);
+        if(folder) {
+            Setting s = pc_row(folder, row);
+            const char* v = set_value(p, s, t, sizeof(t));
+            if(row == sel) ok_icon(c, wide - 11 - canvas_string_width(c, v), y + 5);
+            canvas_draw_str(c, 3, y + 8, names[s]);
+            right(c, wide - 3, y + 8, v);
+        } else {
+            folder_icon(c, 3, y + 1);
+            canvas_draw_str(c, 17, y + 8, folders[row]);
+            for(int k = 0; k < 3; k++) canvas_draw_line(c, 120 + k, y + 2 + k, 120 + k, y + 7 - k);
+        }
         canvas_set_color(c, ColorBlack);
     }
-    // scroll bar
-    for(int y = 13; y < 63; y += 2) canvas_draw_dot(c, 126, y);
-    canvas_draw_box(c, 125, 13 + p->set_sel * 42 / (SetRows - 1), 3, 8);
+    if(rows > 5) {
+        for(int y = 13; y < 63; y += 2) canvas_draw_dot(c, 126, y);
+        canvas_draw_box(c, 125, 13 + sel * 42 / (rows - 1), 3, 8);
+    } else if(folder && rows < 5) {
+        back_icon(c, 86, 58);
+        canvas_draw_str(c, 94, 62, "folders");
+    } else if(!folder) {
+        ok_hint(c, 62, "open");
+    }
 }
 
 static const char* after(const char* s, const char* brand) {

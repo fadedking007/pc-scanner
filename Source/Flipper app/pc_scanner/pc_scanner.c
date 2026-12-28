@@ -30,13 +30,14 @@
 #define OLD_FILE APP_DATA_PATH("previous.fap")
 #define SETTINGS_PATH APP_DATA_PATH("settings.bin")
 #define SETTINGS_MAGIC 0x5C
-#define SETTINGS_VERSION 7
+#define SETTINGS_VERSION 8
 #define SETTINGS_V1_SIZE 13 // before the start-up screen was added
 #define SETTINGS_V2_SIZE 14 // before game mode was added
 #define SETTINGS_V3_SIZE 17 // before codes could be cleared
 #define SETTINGS_V4_SIZE 18 // before the battery warning
 #define SETTINGS_V5_SIZE 19 // before the shaking tachometer
 #define SETTINGS_V6_SIZE 20 // before the crash shake
+#define SETTINGS_V7_SIZE 21 // before the coordinates
 #define CLEARED_PATH APP_DATA_PATH("cleared.bin")
 
 static const NotificationMessage message_dim_on = {
@@ -265,11 +266,11 @@ static bool handle_key(Pc* p, const InputEvent* e) {
             p->drive.code_sel = 0;
         }
         if(p->page == PAGE_GAME && p->game.sheet) p->game.sheet--;
-        if(p->page == PAGE_SETTINGS) p->set_sel = (p->set_sel + SetRows - 1) % SetRows;
+        if(p->page == PAGE_SETTINGS) p->set_sel = (p->set_sel + pc_rows(p->folder) - 1) % pc_rows(p->folder);
         break;
     case InputKeyDown:
         if(p->page == PAGE_GRAPH) p->series = (p->series + 1) % 4;
-        if(p->page == PAGE_SETTINGS) p->set_sel = (p->set_sel + 1) % SetRows;
+        if(p->page == PAGE_SETTINGS) p->set_sel = (p->set_sel + 1) % pc_rows(p->folder);
         if(p->page == PAGE_DRIVE && !drive_scroll(p, 1, e->type == InputTypeRepeat)) {
             p->drive.view = (p->drive.view + 1) % DRIVE_VIEWS;
             p->drive.code_sel = 0;
@@ -291,10 +292,7 @@ static bool handle_key(Pc* p, const InputEvent* e) {
                 p->job = JobConfirm;
             }
         } else if(p->page == PAGE_SETTINGS) {
-            if(pc_row(p->set_sel) == SetTest)
-                pc_warn_test(p);
-            else
-                pc_next(p, pc_row(p->set_sel));
+            pc_open(p);
         } else if(p->page == PAGE_DRIVE) {
             if(p->drive.view != VIEW_CODES) drive_reset(&p->drive); // OK is for the codes on that one
         } else if(p->page == PAGE_GAME) {
@@ -308,7 +306,7 @@ static bool handle_key(Pc* p, const InputEvent* e) {
         }
         break;
     case InputKeyBack:
-        return false;
+        return pc_close(p); // out of a folder first, and out of the app after that
     default:
         break;
     }
@@ -349,6 +347,7 @@ int32_t pc_scanner_app(void* arg) {
     memcpy(saved, app->pc.set, sizeof(saved));
     if((saved_struct_load(
             SETTINGS_PATH, saved, sizeof(saved), SETTINGS_MAGIC, SETTINGS_VERSION) ||
+        saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V7_SIZE, SETTINGS_MAGIC, 7) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V6_SIZE, SETTINGS_MAGIC, 6) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V5_SIZE, SETTINGS_MAGIC, 5) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V4_SIZE, SETTINGS_MAGIC, 4) ||

@@ -2,7 +2,7 @@
 --
 -- Sends short text messages to PC Scanner on this same PC (127.0.0.1, port 4444): speed, revs and
 -- the rest of the dashboard about 40 times a second, and warning lights, broken parts, the car's
--- name, resets and jumps about 10 times a second. It also sends the roads around the car. No game settings are needed.
+-- name, resets and jumps about 10 times a second. It also sends the roads around the car and the speed limit. No game settings are needed.
 -- It only reads values. It never changes anything about the car or the game.
 
 local M = {}
@@ -288,6 +288,20 @@ local function sendRoads(px, py)
   end
 end
 
+-- The speed limit of the road the car is on, the same one that traffic goes by
+local limitTimer, limitFailed = 0, false
+local function sendLimit()
+  local data, limit = mapmgr.mapData, 0
+  if not data then return end
+  local a, b, off = mapmgr.findBestRoad(obj:getPosition(), obj:getDirectionVector())
+  if a and b and off <= math.max(data.radius[a] or 0, data.radius[b] or 0) + 2 then
+    local link = data.graph[a] and data.graph[a][b] or data.graph[b] and data.graph[b][a]
+    limit = tonumber(link and link.speedLimit) or 0
+    if limit ~= limit or limit < 1 or limit > 150 then limit = 0 end
+  end
+  udp:sendto(string.format("PCSCANLIMIT|%d", math.floor(limit * 100 + 0.5)), "127.0.0.1", 4444)
+end
+
 local function updateMap(dt)
   mapTimer = mapTimer + dt
   if builder then
@@ -376,6 +390,15 @@ local function step(dt)
     if not ok then
       mapFailed = true
       log("W", "pcScannerDash", "no mini map: " .. tostring(problem))
+    end
+  end
+  limitTimer = limitTimer + real
+  if limitTimer > 0.4 and not limitFailed then
+    limitTimer = 0
+    local ok, problem = pcall(sendLimit)
+    if not ok then
+      limitFailed = true
+      log("W", "pcScannerDash", "no speed limits: " .. tostring(problem))
     end
   end
   if driveTimer >= 0.024 then

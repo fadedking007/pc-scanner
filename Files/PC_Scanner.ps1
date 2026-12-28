@@ -33,7 +33,7 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '4.5'
+$version = '4.6'
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
 # Only one copy at a time
@@ -1118,6 +1118,18 @@ function Read-Road([string]$said) {
     $script:roads.Lines[[int]$Matches[3]] = 'Y,' + $Matches[1].Replace('|', ',') + ',' + $Matches[6]
 }
 
+# The speed limit in cm a second, or 0 if there is none. Sent when it changes and now and then.
+$script:limit = -1
+$script:limitSent = -1
+$script:limitWhen = [datetime]::MinValue
+
+function Get-LimitLine {
+    if ($script:limit -lt 0 -or ($script:limit -eq $script:limitSent -and ((Get-Date) - $script:limitWhen).TotalSeconds -lt 4)) { return $null }
+    $script:limitSent = $script:limit
+    $script:limitWhen = Get-Date
+    return "J,$($script:limit)"
+}
+
 # The next line for the map, if it's open
 function Get-MapLine {
     if ($script:mapWant -lt 0) { return $null }
@@ -1160,7 +1172,7 @@ function Read-Gauge {
                     # Several messages can be waiting, so the crash in an older one mustn't get lost
                     $script:hit = [math]::Max($script:hit, [int]$g[3])
                 }
-            } elseif ($said.StartsWith('PCSCANROAD')) { Read-Road $said } else { Read-Extra $said }
+            } elseif ($said -match '^PCSCANLIMIT\|(\d{1,5})$') { $script:limit = [int]$Matches[1] } elseif ($said.StartsWith('PCSCANROAD')) { Read-Road $said } else { Read-Extra $said }
         }
     }
     if ($drive) {
@@ -1232,6 +1244,8 @@ function Send-Driving([int]$ms, [scriptblock]$send) {
                 & $send $line
                 $g = Get-ForceLine
                 if ($g) { & $send $g }
+                $sign = Get-LimitLine
+                if ($sign) { & $send $sign }
                 $map = Get-MapLine
                 if ($map) { & $send $map }
                 $more = Get-ExtraLine

@@ -24,18 +24,20 @@ Check 'and only once' ($g -eq 'P,1,1,1,0') $g
 # The mini map, from the same messages to what the Flipper gets
 $app = $code.IndexOf('function Read-App('); . ([scriptblock]::Create($code.Substring($app, $code.IndexOf("`n}", $app) + 2 - $app)))
 function Drain([int]$n) { $all = @(); foreach ($i in 1..$n) { $all += Get-MapLine }; return ,@($all | Where-Object { $_ }) }
-$roads = foreach ($i in 1..3) { "PCSCANROAD|7|$i|3|-120|45|" + ('0A`o?@[\5' * $(if ($i -eq 3) { 4 } else { 16 })) }
-Tell "$drive|1|1|1|0|-480|1999|3599"; foreach ($x in $roads) { Tell $x }; Start-Sleep -Milliseconds 50; [void](Read-Gauge)
+$pieces = foreach ($i in 1..3) { "PCSCANROAD|7|$i|3|-120|45|" + ('0A`o?@[\5' * $(if ($i -eq 3) { 4 } else { 16 })) }
+Tell "$drive|1|1|1|0|-480|1999|3599"; foreach ($x in $pieces) { Tell $x }; Start-Sleep -Milliseconds 50; [void](Read-Gauge)
 Read-App "PCSCAN3 87 4.5`r`n"; $l = Drain 5
 Check 'nothing is sent while the map is closed' ($l.Count -eq 0) $l.Count
 Read-App "PCSCAN3 87 4.5 map0`r`n"; $l = Drain 8
 Check 'all roads and the place go out' ($l.Count -eq 4 -and @($l -match '^Y,7,[123],3,-120,45,').Count -eq 3 -and $l -contains 'O,-480,1999,3599') "$($l.Count) lines"
 Check 'they fit in a message' (($l | ForEach-Object { $_.Length } | Measure-Object -Maximum).Maximum -lt 185) (($l | ForEach-Object { $_.Length }) -join ' ')
-foreach ($x in $roads) { Tell $x }; Start-Sleep -Milliseconds 50; [void](Read-Gauge); Read-App "x PCSCAN3 87 4.5 map1 page=5`r`n"; $l = Drain 8
+foreach ($x in $pieces) { Tell $x }; Start-Sleep -Milliseconds 50; [void](Read-Gauge); Read-App "x PCSCAN3 87 4.5 map1 page=5`r`n"; $l = Drain 8
 Check 'the same roads are not sent twice' (@($l -match '^Y').Count -eq 0) $l.Count
 $script:roadsWhen = (Get-Date).AddSeconds(-9); Read-App "PCSCAN3 87 4.5 map0`r`n"; $l = Drain 8
 Check 'unless the Flipper lost them' (@($l -match '^Y').Count -eq 3) $l.Count
-Tell ($roads[0] -replace '\|7\|', '|8|'); Start-Sleep -Milliseconds 50; [void](Read-Gauge); $l = Drain 4
+Tell ($pieces[0] -replace '\|7\|', '|8|'); Start-Sleep -Milliseconds 50; [void](Read-Gauge); $l = Drain 4
 Check 'half a map is never sent' (@($l -match '^Y').Count -eq 0) $l.Count
 Read-Road 'PCSCANROAD|9|1|1|0|0|bad*stuff'; Check 'odd letters are refused' ($script:roads.Id -notmatch '^9') $script:roads.Id
+Tell 'PCSCANLIMIT|2460'; Start-Sleep -Milliseconds 50; [void](Read-Gauge); $l = "$(Get-LimitLine) $(Get-LimitLine)"; Tell 'PCSCANLIMIT|0'; Start-Sleep -Milliseconds 50; [void](Read-Gauge); $l += Get-LimitLine
+Check 'the speed limit goes along when it changes' ($l -eq 'J,2460 J,0') $l
 if ($bad) { exit 1 }

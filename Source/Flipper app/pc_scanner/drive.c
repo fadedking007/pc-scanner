@@ -479,6 +479,40 @@ int battery_draw(Canvas* c, const Pc* p, int x, int y) {
     return 15;
 }
 
+void limit_line(Pc* p, const char* s) {
+    int32_t v;
+    if(pc_read_int(&s, &v) && !*s && v >= 0 && v < 20000) p->drive.limit = v;
+}
+
+// What the sign says, or 0 for no sign. The game's numbers aren't round, but signs are.
+static int32_t limit_shown(const Pc* p) {
+    if(!p->set[SetLimit] || !p->drive.limit) return 0;
+    return (shown(p, p->drive.limit) + 2) / 5 * 5;
+}
+
+// A little speed limit sign, 11 dots high. It turns dark when going more than 5 mph over.
+// Returns how wide it is.
+static int limit_draw(Canvas* c, const Pc* p, int x, int y, bool from_right) {
+    int32_t limit = limit_shown(p);
+    if(!limit) return 0;
+    char s[8];
+    snprintf(s, sizeof(s), "%ld", (long)limit);
+    canvas_set_font(c, FontSecondary);
+    int w = canvas_string_width(c, s) + 6;
+    if(from_right) x -= w;
+    canvas_set_color(c, ColorWhite);
+    canvas_draw_box(c, x, y, w, 11);
+    canvas_set_color(c, ColorBlack);
+    if(p->drive.v[DSpeed] > p->drive.limit + 224) {
+        canvas_draw_rbox(c, x, y, w, 11, 2);
+        canvas_set_color(c, ColorWhite);
+    } else
+        canvas_draw_rframe(c, x, y, w, 11, 2);
+    canvas_draw_str(c, x + 3, y + 9, s);
+    canvas_set_color(c, ColorBlack);
+    return w;
+}
+
 // All the lights that are on, side by side
 static void lamps(Canvas* c, const Pc* p, int x, int y) {
     const Drive* d = &p->drive;
@@ -504,7 +538,7 @@ static void lamps(Canvas* c, const Pc* p, int x, int y) {
     for(size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++) {
         if(!all[i].on) continue;
         int w = all[i].icon ? all[i].icon->w : canvas_string_width(c, all[i].name);
-        if(x + w > (p->battery == NONE ? 121 : 105)) return; // full
+        if(x + w > (p->battery == NONE ? 121 : 105) - (limit_shown(p) ? 26 : 0)) return; // full
         if(all[i].icon) {
             icon(c, x, y, all[i].icon);
         } else {
@@ -539,6 +573,7 @@ static void view_race(Canvas* c, const Pc* p) {
     right(c, 128 + ox, 39 + oy, s);
     right(c, 128 + ox, 48 + oy, "rpm");
     lamps(c, p, 8, 55 + oy);
+    if(!drive_flash(p)) limit_draw(c, p, ox + (p->battery == NONE ? 122 : 103), 53 + oy, true);
     if(drive_flash(p)) { // over the little lights, but only for a moment
         shift_box(c, 0, 53 + oy, 128, 11);
         return;
@@ -586,6 +621,7 @@ static void view_dial(Canvas* c, const Pc* p) {
     big_speed(c, p, 127 + ox, 1 + oy, 13, 24, 4);
     if(!drive_shift(p)) mid(c, 103 + ox, 36 + oy, metric(p) ? "km/h" : "mph");
     gear_box(c, p, 91 + ox, 38 + oy, 23, 26);
+    limit_draw(c, p, 90 + ox, 40 + oy, true);
     if(drive_flash(p)) shift_box(c, 80 + ox, 26 + oy, 48, 11);
 }
 
@@ -865,9 +901,21 @@ static void view_map(Canvas* c, const Pc* p) {
     canvas_draw_str(c, w + 3, 62, unit);
     canvas_set_font(c, FontPrimary);
     canvas_draw_str(c, 1, 62, s);
+    limit_draw(c, p, all + 5, 52, false);
     canvas_set_font(c, FontSecondary);
     link_draw(c, p, 120, 1);
     battery_draw(c, p, 118, 9);
+    if(p->set[SetPlace] && p->drive.map.placed) { // the game's own numbers, in meters
+        char x[16], y[16];
+        snprintf(x, sizeof(x), "X %ld", (long)p->drive.map.x / 4);
+        snprintf(y, sizeof(y), "Y %ld", (long)p->drive.map.y / 4);
+        int a = canvas_string_width(c, x), b = canvas_string_width(c, y), left = 126 - (a > b ? a : b);
+        canvas_set_color(c, ColorWhite);
+        canvas_draw_box(c, left - 2, 44, 130 - left, 20);
+        canvas_set_color(c, ColorBlack);
+        canvas_draw_str(c, left, 53, x);
+        canvas_draw_str(c, left, 62, y);
+    }
     if(drive_flash(p)) shift_box(c, 44, 0, 40, 11);
 }
 

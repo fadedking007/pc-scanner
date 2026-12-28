@@ -14,7 +14,7 @@ settings={getValue=function() return "imperial" end}
 objectId=1234; v={data={information={name="Ibishu Covet|X"}}}
 wheels={wheelCount=4,wheels={}}; for i=0,3 do wheels.wheels[i]={contactMaterialID1=4,contactMaterialID2=-1} end
 obj={getRealdt=function() return nowdt end,getGroundSpeed=function() return 20 end,getGravity=function() return -9.81 end,getPosition=function() return pos end,getDirectionVector=function() return dir end}
-pos={x=0,y=0,z=0}; dir={x=0,y=1,z=0}; mapmgr={requestMap=function() asked=(asked or 0)+1 end}
+pos={x=0,y=0,z=0}; dir={x=0,y=1,z=0}; mapmgr={findBestRoad=function(p,d) return ra,rb,rd end,requestMap=function() asked=(asked or 0)+1 end}
 playerInfo={firstPlayerSeated=true}; logs={}; log=function(a,b,c) logs[#logs+1]=c end
 ''')
 M=L.execute(open(MOD).read())
@@ -101,6 +101,9 @@ check('the curve is right to within 3 m',far<3,round(far,2)); check('widths',{8,
 check('messages fit',max(len(x) for x in L.globals().sent.values() if 'ROAD' in x)<230)
 r('sent={}; pos.x=60; for i=1,60 do M.updateGFX(1/60) end'); check('nothing new after 50 m',not roads())
 r('pos.x=130; for i=1,10 do M.updateGFX(1/60) end'); check('new roads after 120 m',len(roads())==1 and list(roads())[0][2]=='130')
+lim=lambda s:(r('sent={}; '+s+'; for i=1,40 do M.updateGFX(1/60) end'),[x.split('|')[1].split(' ')[0] for x in L.globals().sent.values() if 'LIMIT' in x][-1])[1]
+check('speed limit',lim('ra,rb,rd="h0","h1",3 G.h0.h1.speedLimit=24.6')=='2460'); check('from the other side too',lim('ra,rb,rd="h1","h0",3 G.h1.h0=nil')=='2460')
+check('no limit next to the road',lim('rd=30')=='0'); check('no limit if the road has none',lim('rd=1 G.h0.h1.speedLimit=nil')=='0'); check('or no road',lim('ra,rb,rd=nil,nil,99')=='0')
 r('sent={}; dir={x=1,y=0,z=0}; for i=1,10 do M.updateGFX(1/60) end'); check('faces east',any(re.search(r'\|520\|-80\|900 ->',x) for x in L.globals().sent.values()))
 r('mapmgr.mapData={}; for i=1,30 do M.updateGFX(1/60) end'); 
 r('sent={}'); M=L.execute(open(MOD).read()); L.globals().M=M; r('M.onExtensionLoaded(); mapmgr.mapData={graph=5}; for i=1,30 do M.updateGFX(1/60) end')

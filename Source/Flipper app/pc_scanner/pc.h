@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "4.5"
+#define APP_VERSION "4.6"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -96,9 +96,12 @@ typedef enum {
     SetLow, // warn when the Flipper's own battery is low
     SetShake, // shake the tachometer under hard acceleration, see SHAKE_FAST
     SetCrash, // shake the dashboard after a crash
+    SetPlace, // show the coordinates on the mini map
+    SetLimit, // show the speed limit
     SetCount,
     SetTest = SetCount, // a button at the end of the list, not a setting
     SetRows,
+    SetNone, // no such row
 } Setting;
 
 typedef enum {
@@ -203,6 +206,7 @@ typedef struct {
     uint8_t points;
     int32_t g_up, g_max, g_hit;
     Map map;
+    int32_t limit; // of this road in cm a second, or 0
     uint32_t flash; // how far into a beat the shift light is, 60000 is a whole one
     uint32_t clock, jolt_ms; // now, and when the last crash was
     uint8_t jolt; // how far it moves the dashboard, 0 for not at all
@@ -280,6 +284,7 @@ typedef struct {
     float needle[2];
     uint8_t set[SetCount]; // which choice is picked for each setting
     uint8_t set_sel;
+    uint8_t folder; // the open one on the settings page, or 0 for the list of folders
     uint32_t touched; // frame of the last button press
     // Warnings
     uint8_t over[WarnCount], under[WarnCount]; // readings in a row past the limit, or safe
@@ -318,7 +323,14 @@ void update_io_cancel(void* io);
 void pc_defaults(Pc* p);
 bool pc_settings_ok(const uint8_t* set);
 // Which setting is on a row of the Settings page
-Setting pc_row(uint8_t row);
+#define FOLDERS 4
+// How many rows a folder has. Folder 0 is the list of folders.
+uint8_t pc_rows(uint8_t folder);
+Setting pc_row(uint8_t folder, uint8_t row);
+// The OK button: opens a folder or changes a setting
+void pc_open(Pc* p);
+// The back button. Returns false if there's no folder to leave.
+bool pc_close(Pc* p);
 void pc_boot_end(Pc* p);
 // Moves a setting to its next choice
 void pc_next(Pc* p, Setting s);
@@ -367,6 +379,7 @@ void drive_tick(Pc* p, uint32_t now);
 void force_line(Pc* p, const char* s);
 void road_line(Pc* p, const char* s);
 void place_line(Pc* p, const char* s);
+void limit_line(Pc* p, const char* s);
 void map_draw(Canvas* c, const Pc* p);
 // True for a second after a crash
 bool drive_jolting(const Pc* p);
