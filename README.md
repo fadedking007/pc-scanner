@@ -24,7 +24,7 @@ Then open **Apps > USB > PC Scanner** on the Flipper.
 
 ![Game mode](Pictures/game-mode.png)
 
-**BeamNG dashboard.** It shows up by itself while BeamNG is open. Speed, gear, revs, a shift light set to each car's real redline, check engine and other warning lights, codes for what's broken on your car, and 0-60 and quarter mile timers.
+**BeamNG dashboard.** It shows up by itself while BeamNG is open. Speed, gear, revs, a shift light set to each car's real redline, check engine and other warning lights, codes for what's broken on your car, and 0-60 and quarter mile timers. On the codes screen, up and down go through the list, and holding OK clears the one you picked, or all of them at the bottom. Codes come back after 2 minutes unless you fix the car.
 
 ![BeamNG dashboard](Pictures/beamng-dashboard.png)
 

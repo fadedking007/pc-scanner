@@ -4,12 +4,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "3.6"
+#define APP_VERSION "3.7"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
 #define PAGE_GAME 4
 #define PAGE_DRIVE 5
+#define VIEW_CODES 3 // on the drive page
+#define CAR_CODES 18
+#define CAR_ALL 99
 #define PAGE_CODES 6
 #define PAGE_SETTINGS 8
 #define PAGE_QUIT 9
@@ -161,7 +164,8 @@ typedef struct {
     int32_t lamps, codes;
     int32_t redline; // 0 if the game didn't say
     int32_t cleared; // codes that were cleared, one bit each
-    uint32_t cleared_until;
+    uint32_t cleared_until[CAR_CODES]; // when each one comes back
+    uint8_t code_sel; // the selected one, or CAR_ALL for "Clear all"
     char car[24];
 } Drive;
 
@@ -297,6 +301,12 @@ void pc_unclear(Pc* p);
 // How many codes would be showing if they hadn't been cleared
 uint8_t pc_cleared(const Pc* p);
 int32_t drive_codes(const Pc* p);
+// Lists the codes that are showing. Returns how many, and which row is selected: the one after the
+// last code is "Clear all".
+uint8_t drive_list(const Pc* p, uint8_t ids[CAR_CODES], uint8_t* row);
+// Moves up or down the list. Returns false if there's nowhere to go, so the button can change views.
+bool drive_scroll(Pc* p, int by, bool held);
+// Clears the selected code, or all of them
 void drive_clear(Pc* p);
 void pc_draw(Canvas* c, const Pc* p);
 float pc_sine(float a);

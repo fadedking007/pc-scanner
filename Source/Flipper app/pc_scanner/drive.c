@@ -148,13 +148,51 @@ void extra_line(Pc* p, const char* s) {
 
 int32_t drive_codes(const Pc* p) {
     const Drive* d = &p->drive;
-    bool quiet = d->cleared_until > p->now && d->cleared_until - p->now <= CAR_SECS;
-    return quiet ? d->codes & ~d->cleared : d->codes;
+    int32_t codes = d->codes;
+    for(int i = 0; i < CAR_CODES; i++) {
+        uint32_t until = d->cleared_until[i];
+        if((d->cleared >> i & 1) && until > p->now && until - p->now <= CAR_SECS) codes &= ~(1L << i);
+    }
+    return codes;
+}
+
+uint8_t drive_list(const Pc* p, uint8_t ids[CAR_CODES], uint8_t* row) {
+    int32_t codes = drive_codes(p);
+    uint8_t n = 0;
+    for(int i = 0; i < CAR_CODES; i++)
+        if(codes >> i & 1) ids[n++] = i;
+    // Goes by the code and not the row, so it stays put when others come and go
+    *row = n ? n - 1 : 0;
+    if(p->drive.code_sel == CAR_ALL) {
+        if(n > 1) *row = n;
+    } else {
+        for(int i = n - 1; i >= 0; i--)
+            if(ids[i] >= p->drive.code_sel) *row = i;
+    }
+    return n;
+}
+
+bool drive_scroll(Pc* p, int by, bool held) {
+    uint8_t ids[CAR_CODES], row;
+    if(p->drive.view != VIEW_CODES) return false;
+    uint8_t n = drive_list(p, ids, &row);
+    if(!n) return false;
+    int to = row + by, rows = n + (n > 1);
+    // Holding the button stops at the end instead of running on to the next view
+    if(to < 0 || to >= rows) return held;
+    p->drive.code_sel = to == n ? CAR_ALL : ids[to];
+    return true;
 }
 
 void drive_clear(Pc* p) {
-    p->drive.cleared = p->drive.codes;
-    p->drive.cleared_until = p->now + CAR_SECS;
+    uint8_t ids[CAR_CODES], row;
+    uint8_t n = drive_list(p, ids, &row);
+    if(!n) return;
+    for(int i = 0; i < n; i++) {
+        if(row != n && row != i) continue;
+        p->drive.cleared |= 1L << ids[i];
+        p->drive.cleared_until[ids[i]] = p->now + CAR_SECS;
+    }
     p->cleared_frame = p->frame;
 }
 
@@ -479,7 +517,7 @@ static void view_codes(Canvas* c, const Pc* p) {
     static const struct {
         const char* code;
         const char* text;
-    } all[] = {
+    } all[CAR_CODES] = {
         {"P0335", "Engine is dead"},   {"P0217", "Engine overheating"}, {"P0298", "Oil too hot"},
         {"P0128", "Radiator leak"},    {"P0521", "Oil leak"},           {"P0524", "Low on oil"},
         {"P0301", "Head gasket blown"}, {"P0302", "Piston rings bad"},  {"P0325", "Rod knock"},
@@ -489,21 +527,33 @@ static void view_codes(Canvas* c, const Pc* p) {
     };
     const Drive* d = &p->drive;
     char s[32];
-    title(c, p, "CAR CODES");
-    int n = 0;
-    for(size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++) {
-        if(!(drive_codes(p) >> i & 1)) continue;
-        if(n++ >= 4) continue;
-        int y = 2 + n * 10;
-        canvas_draw_str(c, 1, y + 8, all[i].code);
-        canvas_draw_str(c, 35, y + 8, all[i].text);
-    }
+    title(c, p, p->drive.state == DriveOn ? "CAR CODES" : "CODES - PAUSED");
+    uint8_t ids[CAR_CODES], row;
+    uint8_t n = drive_list(p, ids, &row);
     if(n) {
-        snprintf(s, sizeof(s), n > 4 && p->battery == NONE ? "%d (+%d)" : "%d", n, n - 4);
-        canvas_set_color(c, ColorWhite);
-        right(c, p->battery == NONE ? 115 : 98, 9, s);
-        canvas_set_color(c, ColorBlack);
-        right(c, 126, 62, "Hold OK to clear");
+        int rows = n + (n > 1), top = row > 3 ? row - 3 : 0;
+        for(int i = top; i < rows && i < top + 4; i++) {
+            int y = 12 + (i - top) * 10;
+            if(i == row) {
+                canvas_draw_rbox(c, 0, y, 128, 10, 1);
+                canvas_set_color(c, ColorWhite);
+            }
+            if(i == n) {
+                snprintf(s, sizeof(s), "Clear all %u", n);
+                mid(c, 64, y + 8, s);
+            } else {
+                canvas_draw_str(c, 2, y + 8, all[ids[i]].code);
+                canvas_draw_str(c, 36, y + 8, all[ids[i]].text);
+            }
+            canvas_set_color(c, ColorBlack);
+        }
+        if(row < n) {
+            snprintf(s, sizeof(s), "%u of %u", row + 1, n);
+            canvas_draw_str(c, 1, 62, s);
+        }
+        // Says so for three seconds after clearing one
+        bool done = p->cleared_frame && p->frame - p->cleared_frame < 30;
+        right(c, 126, 62, done ? "Cleared!" : "Hold OK to clear");
         return;
     }
     canvas_set_font(c, FontPrimary);
@@ -630,7 +680,8 @@ void drive_draw(Canvas* c, const Pc* p) {
             link_draw(c, p, d->view ? 119 : 29, d->view ? 54 : 16);
             if(d->view || !drive_shift(p)) battery_draw(c, p, d->view ? 89 : 120, d->view ? 62 : 63);
         }
-        if(d->state == DriveOn) return;
+        // The codes say so in the title, since a break is a good time to read them
+        if(d->state == DriveOn || d->view == VIEW_CODES) return;
         canvas_set_color(c, ColorWhite);
         canvas_draw_box(c, 34, 23, 60, 17);
         canvas_set_color(c, ColorBlack);
