@@ -556,7 +556,7 @@ static const char* set_value(const Pc* p, int s, char* t, size_t n) {
 static void page_settings(Canvas* c, const Pc* p) {
     static const char* const names[SetRows] = {
         "Backlight", "Dark screen", "Temps in", "Auto-flip", "WARNINGS", "- Buzz", "- Flash", "- Message",
-        "- Red light", "- CPU temp", "- GPU temp", "- CPU use", "- GPU use", "Boot screen", "Game mode", "Speed in", "Shift light", "Codes return", "Low battery", "Tach shake", "Test warning"};
+        "- Red light", "- CPU temp", "- GPU temp", "- CPU use", "- GPU use", "Boot screen", "Game mode", "Speed in", "Shift light", "Codes return", "Low battery", "Tach shake", "Crash shake", "Test warning"};
     char t[40];
     header(c, p, "SETTINGS");
     int top = p->set_sel < 2 ? 0 : p->set_sel - 2;

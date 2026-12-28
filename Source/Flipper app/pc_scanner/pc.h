@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "4.0"
+#define APP_VERSION "4.1"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -12,11 +12,13 @@
 #define PAGE_DRIVE 5
 #define VIEW_CODES 3 // on the drive page
 #define CAR_CODES 18
+#define G_POINTS 60 // 6 seconds
+#define JOLT_MS 1100
 #define CAR_ALL 99
 #define PAGE_CODES 6
 #define PAGE_SETTINGS 8
 #define PAGE_QUIT 9
-#define DRIVE_VIEWS 5
+#define DRIVE_VIEWS 6
 #define TRIP_CARS 6
 #define HIST 104
 #define CODES 13
@@ -90,6 +92,7 @@ typedef enum {
     SetReturn, // how long a cleared code stays away
     SetLow, // warn when the Flipper's own battery is low
     SetShake, // shake the tachometer under hard acceleration, see SHAKE_FAST
+    SetCrash, // shake the dashboard after a crash
     SetCount,
     SetTest = SetCount, // a button at the end of the list, not a setting
     SetRows,
@@ -171,6 +174,13 @@ typedef struct {
     int32_t push; // acceleration in cm/s2, smoothed
     int32_t push_speed;
     uint32_t push_ms;
+    // g-forces in 1/100 g: to the left, forward and up
+    bool forces;
+    int16_t left[G_POINTS], ahead[G_POINTS]; // the last few seconds, oldest first
+    uint8_t points;
+    int32_t g_up, g_max, g_hit;
+    uint32_t clock, jolt_ms; // now, and when the last crash was
+    uint8_t jolt; // how far it moves the dashboard, 0 for not at all
     uint32_t shakes; // moves the shake on, faster than the game sends anything
 } Drive;
 
@@ -323,6 +333,9 @@ bool drive_shift(const Pc* p);
 #define SHAKE_SLOW 2
 // How hard the car is pulling: 0 (not much) to 3 (very)
 int drive_pull(const Pc* p);
+void force_line(Pc* p, const char* s);
+// True for a second after a crash
+bool drive_jolting(const Pc* p);
 // A USB or Bluetooth symbol, 7 dots wide and 9 high
 void link_draw(Canvas* c, const Pc* p, int x, int y);
 void drive_draw(Canvas* c, const Pc* p);

@@ -33,7 +33,7 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '4.0'
+$version = '4.1'
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
 # Only one copy at a time
@@ -1085,6 +1085,20 @@ function Get-DriveLine([byte[]]$b, [long]$ms) {
     return 'D,' + ($n -join ',')
 }
 
+# The g-forces go along ten times a second, and a crash right away
+$script:force = ''
+$script:hit = 0
+$script:forceClock = [Diagnostics.Stopwatch]::StartNew()
+
+function Get-ForceLine {
+    if (-not $script:force -or (-not $script:hit -and $script:forceClock.ElapsedMilliseconds -lt 95)) { return $null }
+    $line = "P,$($script:force),$($script:hit)"
+    $script:force = ''
+    $script:hit = 0
+    $script:forceClock.Restart()
+    return $line
+}
+
 # The newest message from the game, if there is one
 function Read-Gauge {
     $from = New-Object Net.IPEndPoint ([Net.IPAddress]::Any), 0
@@ -1096,7 +1110,15 @@ function Read-Gauge {
         if ($b.Length -eq 92 -or $b.Length -eq 96) { $newest = $b }
         elseif ($b.Length -lt 300 -and $b[0] -eq 80) {
             $said = [Text.Encoding]::ASCII.GetString($b)
-            if ($said -match '^PCSCANDRIVE((\|-?\d{1,9}){11})$') { $drive = $Matches[1] } else { Read-Extra $said }
+            if ($said -match '^PCSCANDRIVE((\|-?\d{1,9}){11})((\|-?\d{1,6}){4})?$') {
+                $drive = $Matches[1]
+                if ($Matches[3]) {
+                    $g = $Matches[3].Substring(1).Split('|')
+                    $script:force = $g[0..2] -join ','
+                    # Several messages can be waiting, so the crash in an older one mustn't get lost
+                    $script:hit = [math]::Max($script:hit, [int]$g[3])
+                }
+            } else { Read-Extra $said }
         }
     }
     if ($drive) {
@@ -1166,6 +1188,8 @@ function Send-Driving([int]$ms, [scriptblock]$send) {
                 Start-Worker
                 $next = $w.ElapsedMilliseconds + 33
                 & $send $line
+                $g = Get-ForceLine
+                if ($g) { & $send $g }
                 $more = Get-ExtraLine
                 if ($more) { & $send $more }
             }

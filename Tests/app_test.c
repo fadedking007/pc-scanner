@@ -11,7 +11,8 @@ void canvas_clear(Canvas*c){u8g2_ClearBuffer(&u);}
 void canvas_set_color(Canvas*c,Color k){u8g2_SetDrawColor(&u,k);}
 void canvas_set_font(Canvas*c,Font f){u8g2_SetFontMode(&u,1);u8g2_SetFont(&u,f==FontPrimary?u8g2_font_helvB08_tr:f==FontSecondary?u8g2_font_haxrcorp4089_tr:u8g2_font_profont22_tn);}
 
-static void chk(int x,int y,const char*s){if((y>62&&strpbrk(s,"gjpqy,"))||y>64)printf("CUT y=%d '%s'\n",y,s);int w=u8g2_GetStrWidth(&u,s);if(x<0||x+w>129)printf("CLIP x=%d w=%d '%s'\n",x,w,s);}
+static int moving; // a crash shakes things off the edge on purpose
+static void chk(int x,int y,const char*s){if(moving)return;if((y>62&&strpbrk(s,"gjpqy,"))||y>64)printf("CUT y=%d '%s'\n",y,s);int w=u8g2_GetStrWidth(&u,s);if(x<0||x+w>129)printf("CLIP x=%d w=%d '%s'\n",x,w,s);}
 void canvas_draw_str(Canvas*c,int32_t x,int32_t y,const char*s){chk(x,y,s);u8g2_DrawStr(&u,x,y,s);}
 void canvas_draw_str_aligned(Canvas*c,int32_t x,int32_t y,Align h,Align v,const char*s){int w=u8g2_GetStrWidth(&u,s);if(h==AlignRight)x-=w;if(h==AlignCenter)x-=w/2;chk(x,y,s);u8g2_DrawStr(&u,x,y,s);}
 uint16_t canvas_string_width(Canvas*c,const char*s){return u8g2_GetStrWidth(&u,s);}
@@ -25,7 +26,7 @@ void canvas_draw_circle(Canvas*c,int32_t x,int32_t y,size_t r){u8g2_DrawCircle(&
 void canvas_draw_disc(Canvas*c,int32_t x,int32_t y,size_t r){u8g2_DrawDisc(&u,x,y,r,U8G2_DRAW_ALL);}
 
 
-static void shot(Pc*d,const char*n){pc_draw(0,d);FILE*f=fopen(n,"w");fprintf(f,"P1\n128 64\n");for(int y=0;y<64;y++)for(int x=0;x<128;x++)fprintf(f,"%d ",(buf[y/8*128+x]>>(y%8))&1);fclose(f);}
+static void shot(Pc*d,const char*n){moving=d->page==PAGE_DRIVE&&d->drive.view<2&&drive_jolting(d);pc_draw(0,d);moving=0;FILE*f=fopen(n,"w");fprintf(f,"P1\n128 64\n");for(int y=0;y<64;y++)for(int x=0;x<128;x++)fprintf(f,"%d ",(buf[y/8*128+x]>>(y%8))&1);fclose(f);}
 static void feed(Pc*p,const char*b){char l[200];unsigned char x=0;for(const char*c=b;*c;c++)x^=*c;sprintf(l,"%s*%02X",b,x);pc_parse(p,l);}
 static uint8_t ub[300000];static size_t un;static int ucancel;
 bool update_io_begin(void*io){un=0;return 1;}bool update_io_write(void*io,const uint8_t*d,size_t n){memcpy(ub+un,d,n);un+=n;return 1;}void update_io_cancel(void*io){ucancel++;}
@@ -123,6 +124,14 @@ int main(int ac,char**av){if(ac>1)return serve();u8g2_SetupDisplay(&u,cb,cb,cb,c
  a.set[SetShake]=SHAKE_SLOW;a.drive.view=1;a.drive.push=900;CK(drive_pull(&a)==3);{unsigned char x[1400],y[1400];FILE*f;a.drive.count=7;a.drive.shakes=1;shot(&a,"qf.pbm");f=fopen("qf.pbm","rb");int k=fread(x,1,1400,f);fclose(f);a.drive.shakes=2;shot(&a,"qf.pbm");f=fopen("qf.pbm","rb");fread(y,1,1400,f);fclose(f);CK(!memcmp(x,y,k));a.drive.count=8;shot(&a,"qf.pbm");f=fopen("qf.pbm","rb");fread(y,1,1400,f);fclose(f);CK(memcmp(x,y,k));}
  a.set[SetShake]=0;CK(!drive_pull(&a));pc_next(&a,SetShake);CK(a.set[SetShake]==SHAKE_FAST);pc_next(&a,SetShake);CK(a.set[SetShake]==SHAKE_SLOW&&pc_settings_ok(a.set));a.page=PAGE_SETTINGS;a.set_sel=8;shot(&a,"qz2.pbm");pc_next(&a,SetShake);CK(!a.set[SetShake]);a.set[SetShake]=1;a.page=PAGE_DRIVE;
  feed(&a,"D,999999,0,3,5,900,0,90,60,95,0,100,0,0");feed(&a,"D,1000200,0,3,60000,900,0,90,60,95,0,100,0,0");CK(!a.drive.push);a.page=PAGE_SETTINGS;a.set_sel=8;shot(&a,"qs.pbm");}
+ {Pc a;pc_init(&a);a.set[SetBoot]=0;a.frame=50;rd(&a,45,60,60,70,1);feed(&a,"M,5,BeamNG.drive");feed(&a,"N,1");feed(&a,"I,0,0,0,7000,Ibishu Covet");a.page=PAGE_DRIVE;feed(&a,"D,1000,0,3,2600,5200,0,90,60,95,0,30,0,0");CK(a.set[SetCrash]);
+ a.drive.clock=5000;a.drive.view=5;shot(&a,"j0.pbm");CK(!a.drive.forces);feed(&a,"P,1,2,3");feed(&a,"P,1,2,3,4,5");CK(!a.drive.forces);feed(&a,"P,120,-50,3,0");CK(a.drive.points==1&&a.drive.g_max==130&&!drive_jolting(&a));shot(&a,"j1.pbm");
+ char b[60];for(int i=0;i<100;i++){int l=(int)(120*pc_sine(i*0.12f)),f=(int)(70*pc_sine(i*0.2f+1));sprintf(b,"P,%d,%d,0,0",l,f);feed(&a,b);}CK(a.drive.points==60);shot(&a,"j2.pbm");CK(!drive_jolting(&a));
+ feed(&a,"P,-60,-900,100,1850");CK(drive_jolting(&a)&&a.drive.jolt==11&&a.drive.g_hit==1850);shot(&a,"j3.pbm");feed(&a,"P,0,0,0,250");CK(a.drive.jolt==11);
+ a.drive.view=1;shot(&a,"j4.pbm");a.drive.clock+=80;shot(&a,"j5.pbm");a.drive.view=0;a.drive.clock-=80;shot(&a,"j6.pbm");a.drive.clock+=170;shot(&a,"j7.pbm");
+ a.drive.clock=5000+JOLT_MS-1;CK(drive_jolting(&a));a.drive.clock++;CK(!drive_jolting(&a));a.drive.view=5;feed(&a,"P,0,0,0,9999");CK(a.drive.g_max>900);a.set[SetCrash]=0;CK(!drive_jolting(&a));shot(&a,"j8.pbm");a.set[SetCrash]=1;
+ for(int n=0;n<3000;n++){sprintf(b,"P,%d,%d,%d,%d",rand()%20000-10000,rand()%20000-10000,rand()%999,n%7?0:rand()%9999);feed(&a,b);a.drive.clock+=rand()%60;a.drive.v[DRpm]=rand()%9000;a.drive.v[DSpeed]=rand()%12000;a.drive.v[DLights]=rand()&0x777;a.drive.view=n%3==2?5:n%3;if(n%5==0)shot(&a,"jz.pbm");}
+ drive_reset(&a.drive);CK(!a.drive.g_max&&!a.drive.g_hit);}
  drives();
  srand(1);Pc z;pc_init(&z);for(int n=0;n<400000;n++){char l[161];int m=rand()%160;for(int i=0;i<m;i++)l[i]="0123456789,-*SHCGAF\x80 WE=+ZB"[rand()%28];l[m]=0;if(rand()%2&&m>6){l[0]="SHCGWFEZBDNMRITKL"[rand()%17];l[1]=',';unsigned char x=0;for(int i=0;i<m-3;i++){if(l[i]=='*')l[i]='1';x^=l[i];}sprintf(l+m-3,"*%02X",x);}pc_parse(&z,l);
   if(n%3==0){char b[200]="S";for(int i=0;i<19;i++)sprintf(b+strlen(b),",%d",rand()%5?rand()%(i>8?2000000:140):-1);feed(&z,b);}z.page=n%PAGES;z.drive.view=n%5;z.game.sheet=n%7;if(n%11==0){char b[200];sprintf(b,"R,%d,%d,1,2,3,4,5,x",n%50,n%99);feed(&z,b);sprintf(b,"T,%d,%d,%d,%d,%d,%d,%d,%d,1",n%50,rand()%99999999,rand()%99999999,rand()%99999999,rand()%99999999,rand()%99999999,rand()%99999999,rand()%99999999);feed(&z,b);sprintf(b,"K,%d,%d,%d,%d,%d,%d,Some Really Long Car Name Here",n%50,rand()%8,rand()%99999999,rand()%99999999,rand()%99999999,rand()%99999999);feed(&z,b);sprintf(b,"I,%d,%d,%d,%d,Car",rand()%8,rand()%99999999,rand()%2,rand()%30000);feed(&z,b);}if(n%9==0)dl(&z,n*40%99999,rand()&0xffff,rand()%12,rand()%12000,rand()%12000,rand()&0xffff);z.series=n%4;z.sel=n%14;z.job=n%5;z.fix=n%8;z.set_sel=n%SetRows;if(n%50==0)z.live=0;if(n%30==0)z.booting=0;if(n%7==0)pc_next(&z,rand()%SetCount);if(n%500==0)pc_warn_test(&z);if(n%900==0)z.testing=0;pc_check(&z);pc_offer(&z);if(n%13==0)pc_battery(&z,rand()%110-3,rand()%4==0);if(n%40==0)z.low_show=0;if(!pc_settings_ok(z.set))puts("BADSET");z.frame++;if(n%10==0)pc_draw(0,&z);}

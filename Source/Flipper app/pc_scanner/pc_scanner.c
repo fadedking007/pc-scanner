@@ -30,12 +30,13 @@
 #define OLD_FILE APP_DATA_PATH("previous.fap")
 #define SETTINGS_PATH APP_DATA_PATH("settings.bin")
 #define SETTINGS_MAGIC 0x5C
-#define SETTINGS_VERSION 6
+#define SETTINGS_VERSION 7
 #define SETTINGS_V1_SIZE 13 // before the start-up screen was added
 #define SETTINGS_V2_SIZE 14 // before game mode was added
 #define SETTINGS_V3_SIZE 17 // before codes could be cleared
 #define SETTINGS_V4_SIZE 18 // before the battery warning
 #define SETTINGS_V5_SIZE 19 // before the shaking tachometer
+#define SETTINGS_V6_SIZE 20 // before the crash shake
 #define CLEARED_PATH APP_DATA_PATH("cleared.bin")
 
 static const NotificationMessage message_dim_on = {
@@ -348,6 +349,7 @@ int32_t pc_scanner_app(void* arg) {
     memcpy(saved, app->pc.set, sizeof(saved));
     if((saved_struct_load(
             SETTINGS_PATH, saved, sizeof(saved), SETTINGS_MAGIC, SETTINGS_VERSION) ||
+        saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V6_SIZE, SETTINGS_MAGIC, 6) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V5_SIZE, SETTINGS_MAGIC, 5) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V4_SIZE, SETTINGS_MAGIC, 4) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V3_SIZE, SETTINGS_MAGIC, 3) ||
@@ -422,7 +424,7 @@ int32_t pc_scanner_app(void* arg) {
         InputEvent e;
         bool watched = last_ask && furi_get_tick() - last_ask < 2000;
         uint32_t wait = app->pc.update.state == UpdateReceiving ? 20 :
-                        drive_pull(&app->pc)                    ? 10 :
+                        (drive_pull(&app->pc) || drive_jolting(&app->pc)) ? 10 :
                         app->pc.drive.state == DriveOn          ? 15 :
                         watched                                 ? 8 :
                                                                   FRAME_MS;
@@ -447,6 +449,7 @@ int32_t pc_scanner_app(void* arg) {
         if(weigh) pc_battery(p, percent, plugged);
         if(step) p->now = furi_hal_rtc_get_timestamp();
         if(got_key) running = handle_key(p, &e);
+        p->drive.clock = now;
         uint32_t valid = p->valid, drives = p->drive.count;
         bool usb_reading = take_lines(&app->usb, p);
         // Drive readings come too fast to answer each one
@@ -470,7 +473,8 @@ int32_t pc_scanner_app(void* arg) {
         bool drove = p->drive.count != drives;
         if(drove) last_drive = now;
         // About 45 times a second. Any faster and the screen only smears it.
-        bool shook = now - last_shake >= 20 && p->set[SetShake] == SHAKE_FAST && p->page == PAGE_DRIVE && p->drive.view < 2 && drive_pull(p);
+        bool shook = now - last_shake >= 20 && p->page == PAGE_DRIVE && p->drive.view < 2 &&
+                     (drive_jolting(p) || (p->set[SetShake] == SHAKE_FAST && drive_pull(p)));
         if(shook) {
             last_shake = now;
             p->drive.shakes++;

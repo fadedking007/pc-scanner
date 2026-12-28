@@ -27,6 +27,7 @@ void drive_reset(Drive* d) {
     d->run = RunNone;
     d->sprint = d->sprint_best = d->quarter = d->quarter_best = 0;
     d->steady = 0;
+    d->g_max = d->g_hit = 0;
 }
 
 static bool metric(const Pc* p) {
@@ -113,6 +114,62 @@ static int shake(const Pc* p, int size, uint32_t which) {
     // The directions don't all turn around together, so it doesn't only go along one diagonal
     uint32_t side = p->drive.shakes + (which ? p->drive.shakes / 3 : 0);
     return side & 1 ? far : -far;
+}
+
+static int32_t root(int32_t n) {
+    int32_t r = 0;
+    for(int32_t bit = 1 << 14; bit; bit >>= 1)
+        if((r + bit) * (r + bit) <= n) r += bit;
+    return r;
+}
+
+// "P,left,forward,up,crash" from the mod, in 1/100 g
+void force_line(Pc* p, const char* s) {
+    Drive* d = &p->drive;
+    int32_t v[4];
+    for(int i = 0; i < 4; i++) {
+        if(!pc_read_int(&s, &v[i]) || *s != (i == 3 ? 0 : ',')) return;
+        if(v[i] > 9999) v[i] = 9999;
+        if(v[i] < -9999) v[i] = -9999;
+        s++;
+    }
+    if(d->points == G_POINTS) {
+        memmove(d->left, d->left + 1, sizeof(d->left) - sizeof(d->left[0]));
+        memmove(d->ahead, d->ahead + 1, sizeof(d->ahead) - sizeof(d->ahead[0]));
+        d->points--;
+    }
+    d->left[d->points] = v[0];
+    d->ahead[d->points++] = v[1];
+    d->g_up = v[2];
+    d->forces = true;
+    int32_t all = root(v[0] * v[0] + v[1] * v[1]);
+    if(all > d->g_max) d->g_max = all;
+    if(v[3] <= 0) return;
+    if(v[3] > d->g_hit) d->g_hit = v[3];
+    // A light bump moves it 4 dots and a big crash 11. Smaller ones don't cut a big one short.
+    uint8_t far = v[3] >= 1500 ? 11 : 3 + v[3] * 8 / 1500;
+    if(!p->set[SetCrash]) return;
+    uint32_t age = d->clock - d->jolt_ms;
+    if(!drive_jolting(p) || far >= d->jolt * (JOLT_MS - age) / JOLT_MS) {
+        d->jolt = far;
+        d->jolt_ms = d->clock;
+    }
+}
+
+bool drive_jolting(const Pc* p) {
+    return p->drive.jolt && p->set[SetCrash] && p->drive.clock - p->drive.jolt_ms < JOLT_MS;
+}
+
+// The crash shake: slow, wide swings that die out. It only goes right and down from where things
+// belong, because drawing doesn't work left of or above the screen.
+static int heave(const Pc* p, bool down) {
+    if(!drive_jolting(p)) return 0;
+    uint32_t age = p->drive.clock - p->drive.jolt_ms;
+    float left = 1.0f - (float)age / JOLT_MS;
+    float size = p->drive.jolt * left * left * (down ? 1.0f : 0.6f);
+    // 6 swings a second up and down and 4 from side to side, starting at the far end
+    float turn = age * (down ? 6 : 4) * 6.2832f / 1000 + 1.5708f;
+    return (int)(size * (1 + pc_sine(turn)) / 2 + 0.5f);
 }
 
 bool drive_line(Pc* p, const char* s) {
@@ -436,6 +493,7 @@ static void lamps(Canvas* c, const Pc* p, int x, int y) {
 
 static void view_race(Canvas* c, const Pc* p) {
     const Drive* d = &p->drive;
+    int ox = heave(p, false), oy = heave(p, true); // after a crash
     int32_t top = dial_top(d), w = d->v[DRpm] * 126 / top;
     int pull = drive_pull(p), y = 0;
     if(pull) { // the bar jumps up and down and its end trembles
@@ -444,25 +502,26 @@ static void view_race(Canvas* c, const Pc* p) {
         w += shake(p, pull, 1);
     }
     if(w > 126) w = 126;
-    canvas_draw_frame(c, 0, y, 128, 11);
+    y += oy;
+    canvas_draw_frame(c, ox, y, 128, 11);
     for(int x = 0; x < w; x++) // red line in solid, the rest in blocks
-        if(x % 6 != 5 || x * top >= red_from(d) * 126) canvas_draw_line(c, 1 + x, y + 1, 1 + x, y + 9);
-    for(int k = 1000; k < top; k += 1000) canvas_draw_line(c, k * 126 / top, y + 11, k * 126 / top, y + 13);
-    gear_box(c, p, 0, 16, 28, 36);
-    big_speed(c, p, 101, 17, 19, 34, 5);
+        if(x % 6 != 5 || x * top >= red_from(d) * 126) canvas_draw_line(c, ox + 1 + x, y + 1, ox + 1 + x, y + 9);
+    for(int k = 1000; k < top; k += 1000) canvas_draw_line(c, ox + k * 126 / top, y + 11, ox + k * 126 / top, y + 13);
+    gear_box(c, p, ox, 16 + oy, 28, 36);
+    big_speed(c, p, 101 + ox, 17 + oy, 19, 34, 5);
     canvas_set_font(c, FontSecondary);
-    right(c, 128, 25, metric(p) ? "km/h" : "mph");
+    right(c, 128 + ox, 25 + oy, metric(p) ? "km/h" : "mph");
     char s[16];
     snprintf(s, sizeof(s), "%ld", (long)d->v[DRpm]);
-    right(c, 128, 39, s);
-    right(c, 128, 48, "rpm");
-    lamps(c, p, 8, 55);
+    right(c, 128 + ox, 39 + oy, s);
+    right(c, 128 + ox, 48 + oy, "rpm");
+    lamps(c, p, 8, 55 + oy);
     if(drive_shift(p)) { // over the little lights, but only for a moment
-        shift_box(c, 0, 53, 128, 11);
+        shift_box(c, 0, 53 + oy, 128, 11);
         return;
     }
-    if(d->v[DLights] & LIGHT_LEFT) turn_signal(c, 1, 59, 1);
-    if(d->v[DLights] & LIGHT_RIGHT) turn_signal(c, 126, 59, -1);
+    if(d->v[DLights] & LIGHT_LEFT) turn_signal(c, 1, 59 + oy, 1);
+    if(d->v[DLights] & LIGHT_RIGHT) turn_signal(c, 126, 59 + oy, -1);
 }
 
 static int rnd(float v) {
@@ -471,9 +530,10 @@ static int rnd(float v) {
 
 static void view_dial(Canvas* c, const Pc* p) {
     const Drive* d = &p->drive;
+    int ox = heave(p, false), oy = heave(p, true); // after a crash
     // The whole gauge shakes, and the needle a bit more
     int pull = drive_pull(p), size = (pull + 1) / 2;
-    const int cx = 37 + shake(p, size, 0), cy = 35 + shake(p, size, 1), r = 33;
+    const int cx = 37 + ox + shake(p, size, 0), cy = 35 + oy + shake(p, size, 1), r = 33;
     const float from = 2.3562f, sweep = 4.7124f; // three quarters of a circle
     int32_t top = dial_top(d);
     int marks = top / 1000, every = marks > 9 ? 2 : 1;
@@ -499,11 +559,11 @@ static void view_dial(Canvas* c, const Pc* p) {
     canvas_draw_line(c, cx + 1, cy, tx, ty);
     canvas_draw_line(c, cx, cy + 1, tx, ty);
     canvas_draw_disc(c, cx, cy, 3);
-    mid(c, cx, 63, "x1000");
-    big_speed(c, p, 127, 1, 13, 24, 4);
-    if(!drive_shift(p)) mid(c, 103, 36, metric(p) ? "km/h" : "mph");
-    gear_box(c, p, 91, 38, 23, 26);
-    if(drive_shift(p)) shift_box(c, 80, 26, 48, 11);
+    mid(c, cx, 63 + oy, "x1000");
+    big_speed(c, p, 127 + ox, 1 + oy, 13, 24, 4);
+    if(!drive_shift(p)) mid(c, 103 + ox, 36 + oy, metric(p) ? "km/h" : "mph");
+    gear_box(c, p, 91 + ox, 38 + oy, 23, 26);
+    if(drive_shift(p)) shift_box(c, 80 + ox, 26 + oy, 48, 11);
 }
 
 static void bar(Canvas* c, int y, const char* name, int32_t v) {
@@ -707,9 +767,67 @@ void trip_draw(Canvas* c, const Pc* p, uint8_t sheet) {
     }
 }
 
+static const char* gees(char* s, size_t n, int32_t v) {
+    snprintf(s, n, "%ld.%ldg", (long)(v / 100), (long)(v % 100 / 10));
+    return s;
+}
+
+// On the left the direction, on the right the last six seconds. The dot goes the way you're pushed:
+// down on the gas, up on the brakes, and to the outside in a corner.
+static void view_force(Canvas* c, const Pc* p) {
+    const Drive* d = &p->drive;
+    const int cx = 28, cy = 38, r = 25, gx = 62, gy = 62, gw = 65, gh = 28;
+    char s[16];
+    title(c, p, "G-FORCE");
+    if(!d->forces) {
+        canvas_set_font(c, FontPrimary);
+        mid(c, 64, 36, "Needs the BeamNG mod");
+        canvas_set_font(c, FontSecondary);
+        mid(c, 64, 48, "PC Scanner Dash");
+        return;
+    }
+    int32_t all[G_POINTS], most = 0;
+    for(int i = 0; i < d->points; i++) {
+        all[i] = root(d->left[i] * d->left[i] + d->ahead[i] * d->ahead[i]);
+        if(all[i] > most) most = all[i];
+    }
+    int32_t full = most <= 150 ? 150 : most <= 300 ? 300 : most <= 600 ? 600 : most <= 1200 ? 1200 : 10000;
+    int32_t ring = full <= 300 ? 100 : full / 2;
+    // the circle, with a dotted one inside
+    canvas_draw_circle(c, cx, cy, r);
+    for(int i = 0; i < 24; i++) {
+        float a = 6.2832f * i / 24, far = (float)r * ring / full;
+        canvas_draw_dot(c, cx + rnd(far * pc_sine(a + 1.5708f)), cy + rnd(far * pc_sine(a)));
+    }
+    canvas_draw_line(c, cx - 2, cy, cx + 2, cy);
+    canvas_draw_line(c, cx, cy - 2, cx, cy + 2);
+    for(int i = d->points > 10 ? d->points - 10 : 0; i < d->points; i++) {
+        int x = d->left[i] * r / full, y = d->ahead[i] * r / full;
+        if(i == d->points - 1)
+            canvas_draw_disc(c, cx + x, cy + y, 3);
+        else
+            canvas_draw_dot(c, cx + x, cy + y);
+    }
+    canvas_set_font(c, FontPrimary);
+    canvas_draw_str(c, gx, 22, gees(s, sizeof(s), all[d->points - 1]));
+    canvas_set_font(c, FontSecondary);
+    snprintf(s, sizeof(s), "max %ld.%ld", (long)(d->g_max / 100), (long)(d->g_max % 100 / 10));
+    canvas_draw_str(c, gx, 32, s);
+    if(d->g_hit) { // the hardest crash
+        snprintf(s, sizeof(s), "hit %ld", (long)(d->g_hit + 50) / 100);
+        right(c, 127, 32, s);
+    }
+    // the graph, with a dotted line at the inner circle
+    canvas_draw_line(c, gx - 1, gy, gx + gw, gy);
+    for(int x = gx; x < gx + gw; x += 3) canvas_draw_dot(c, x, gy - ring * gh / full);
+    int from = gx + gw - G_POINTS + (G_POINTS - d->points);
+    for(int i = 1; i < d->points; i++)
+        canvas_draw_line(c, from + i - 1, gy - all[i - 1] * gh / full, from + i, gy - all[i] * gh / full);
+}
+
 void drive_draw(Canvas* c, const Pc* p) {
     static void (*const views[DRIVE_VIEWS])(Canvas*, const Pc*) = {
-        view_race, view_dial, view_car, view_codes, view_best};
+        view_race, view_dial, view_car, view_codes, view_best, view_force};
     const Drive* d = &p->drive;
     if(d->count && d->state != DriveClosed) {
         views[d->view](c, p);
@@ -723,8 +841,9 @@ void drive_draw(Canvas* c, const Pc* p) {
             canvas_set_color(c, ColorBlack);
             shift_title(c, p);
         } else {
-            link_draw(c, p, d->view ? 119 : 29, d->view ? 54 : 16);
-            if(d->view || !drive_shift(p)) battery_draw(c, p, d->view ? 89 : 120, d->view ? 62 : 63);
+            int ox = heave(p, false), oy = heave(p, true);
+            link_draw(c, p, ox + (d->view ? 119 : 29), oy + (d->view ? 54 : 16));
+            if(d->view || !drive_shift(p)) battery_draw(c, p, ox + (d->view ? 89 : 120), oy + (d->view ? 62 : 63));
         }
         // The codes say so in the title, since a break is a good time to read them
         if(d->state == DriveOn || d->view == VIEW_CODES) return;

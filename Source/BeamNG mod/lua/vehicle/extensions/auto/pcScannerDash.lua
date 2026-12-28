@@ -11,6 +11,7 @@ local udp
 local timer, driveTimer = 0, 0
 local resets = 0
 local jump, bestJump = 0, 0
+local hit, calm, lastDamage, hurt = 0, 1.5, 0, 9 -- crashes, see feelCrash
 local parts = {} -- broken things that don't have a fixed name
 local failed = false
 
@@ -108,6 +109,20 @@ local function updateJump(dt)
   end
 end
 
+-- A crash is a sudden spike in the g-forces. Corners and braking build up slowly, so the smoothed
+-- numbers keep up with them and there's no difference to see. New damage makes it more certain.
+local function feelCrash(dt)
+  local damage = beamstate.damage or 0
+  hurt = damage > lastDamage + 50 and 0 or hurt + dt
+  lastDamage = damage
+  calm = math.max(0, calm - dt)
+  if calm > 0 then return end -- being placed on the road isn't a crash
+  local x, y, z = sensors.gx - sensors.gx2, sensors.gy - sensors.gy2, sensors.gz - sensors.gz2
+  local spike = math.sqrt(x * x + y * y + z * z) / 9.81
+  if spike ~= spike then return end
+  if spike > (hurt < 0.25 and 2 or 5) then hit = math.max(hit, math.min(spike, 99)) end
+end
+
 local function whole(x, scale)
   x = tonumber(x) or 0
   if x ~= x or x > 1e6 or x < -1e6 then x = 0 end
@@ -143,14 +158,18 @@ local function sendDrive()
     + ((on(e.hasESC) and (on(e.esc) or on(e.tcs))) and 16 or 0)
     + (on(e.signal_L) and 32 or 0) + (on(e.signal_R) and 64 or 0) + (on(e.oil) and 256 or 0)
     + (e.engineRunning == 0 and 512 or 0) + ((on(e.hasABS) and on(e.absActive)) and 1024 or 0)
-  udp:sendto(string.format("PCSCANDRIVE|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d",
+  udp:sendto(string.format("PCSCANDRIVE|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d",
     math.max(0, whole(e.gearIndex, 1) + 1), math.abs(whole(e.wheelspeed or e.airspeed, 100)), math.max(0, whole(e.rpm, 1)),
     whole(e.turboBoost, 100 / 14.504), whole(e.watertemp, 1), whole(e.fuel, 100), whole(e.oiltemp, 1), lights,
-    whole(e.throttle, 100), whole(e.brake, 100), whole(e.clutch, 100)), "127.0.0.1", 4444)
+    whole(e.throttle, 100), whole(e.brake, 100), whole(e.clutch, 100),
+    -- g-forces in 1/100 g: to the left, forward, up, and the crash since the last message
+    whole(sensors.gx2, 100 / 9.81), whole(-sensors.gy2, 100 / 9.81), whole(sensors.gz2 - obj:getGravity(), 100 / 9.81), whole(hit, 100)), "127.0.0.1", 4444)
+  hit = 0
 end
 
 local function step(dt)
   updateJump(dt)
+  feelCrash(dt)
   local real = obj:getRealdt()
   driveTimer = driveTimer + real
   if driveTimer >= 0.024 then
@@ -177,6 +196,7 @@ local function onReset()
   resets = resets + 1
   parts = {}
   jump = 0
+  hit, calm, lastDamage, hurt = 0, 1.5, 0, 9
 end
 
 local function onExtensionLoaded()
