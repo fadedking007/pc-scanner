@@ -28,4 +28,24 @@ Check 'the daily check is off' $new $false $false $true $true $null 0 ''
 Check 'not during a game' $new $false $true $false $true $null 0 ''
 Check 'not twice a day' $new $false $false $false $false $null 0 ''
 Remove-Item -LiteralPath $noCheckFile
+
+# Installing while newer versions come out
+$a = $code.IndexOf('# Downloads the newest version and checks it'); $b = $code.IndexOf('# Downloads the new version, checks it, and hands', $a)
+. ([scriptblock]::Create($code.Substring($a, $b - $a)))
+function Pause-For { $script:waits++ }; function Write-Log { }
+function Sum($t) { (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::ASCII.GetBytes($t)))) -replace '-', '').ToLower() }
+function Get-Text { return '{"version":"' + $script:says + '","sha256":"' + (Sum "zip $($script:says)") + '"}' }
+function Get-File($name, $to) { $script:gets++; [IO.File]::WriteAllText($to, "zip $(if ($script:gets -ge $script:right) { $script:says } else { '5.1' })") }
+$zip = Join-Path ([IO.Path]::GetTempPath()) 'pcs_test.zip'
+function Try-It($name, $says, $right, $want, $waits) {
+    $script:says = $says; $script:right = $right; $script:gets = 0; $script:waits = 0; $script:newer = @{ Version = '5.2'; Sha256 = Sum 'zip 5.2' }
+    $got = try { (Get-Download $zip).Version } catch { 'refused' }
+    $ok = $got -eq $want -and $script:waits -eq $waits -and ($want -eq 'refused' -or $script:newer.Version -eq $want)
+    "{0}: {1} -> {2}" -f $(if ($ok) { 'ok  ' } else { $script:bad++; 'FAIL' }), $name, $got
+}
+Try-It 'the version it knew about' '5.2' 1 '5.2' 0
+Try-It 'an even newer one came out in the meantime' '5.3' 1 '5.3' 0
+Try-It 'GitHub still hands out the old file at first' '5.3' 3 '5.3' 2
+Try-It 'a file that never matches is refused' '5.3' 99 'refused' 3
+Remove-Item -LiteralPath $zip
 if ($bad) { exit 1 }

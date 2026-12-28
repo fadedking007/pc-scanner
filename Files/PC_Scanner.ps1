@@ -35,7 +35,7 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '5.1'
+$version = '5.2'
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
 # Only one copy at a time
@@ -460,19 +460,34 @@ function Watch-Version {
     } catch { $script:checkTask = $null }
 }
 
+function Get-Text([string]$name) { return (New-Object Net.WebClient).DownloadString($source + $name + '?' + (Get-Date).Ticks) }
+function Get-File([string]$name, [string]$to) { (New-Object Net.WebClient).DownloadFile($source + $name + '?' + (Get-Date).Ticks, $to) }
+
+# Downloads the newest version and checks it. What was newest an hour ago may have been replaced since, so
+# it asks again first. Right after a release GitHub can mix up old and new for a bit, so it tries a few times.
+function Get-Download([string]$zip) {
+    foreach ($try in 1..4) {
+        if ($try -gt 1) { Pause-For 15000 }
+        $new = Read-Version (Get-Text 'update.json')
+        if (-not $new) { continue }
+        Get-File 'PC-Scanner.zip' $zip
+        $sha = [Security.Cryptography.SHA256]::Create()
+        $have = ([BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($zip))) -replace '-', '').ToLower()
+        if ($have -eq $new.Sha256) { $script:newer = $new; return $new }
+        Write-Log "try ${try}: the download isn't version $($new.Version) yet"
+    }
+    throw "the download didn't match, so nothing was changed. Try again in a few minutes"
+}
+
 # Downloads the new version, checks it, and hands over to its installer. The installer closes this
 # program and starts the new one.
 function Install-Newer {
-    $new = $script:newer
-    Show-Note "Downloading version $($new.Version)..."
+    Show-Note "Downloading version $($script:newer.Version)..."
     $folder = Join-Path $PSScriptRoot 'update'
     if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force }
     [void](New-Item -ItemType Directory -Force $folder)
     $zip = Join-Path $folder 'new.zip'
-    (New-Object Net.WebClient).DownloadFile($source + 'PC-Scanner.zip', $zip)
-    $sha = [Security.Cryptography.SHA256]::Create()
-    $have = ([BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($zip))) -replace '-', '').ToLower()
-    if ($have -ne $new.Sha256) { throw "the download didn't match, so nothing was changed" }
+    $new = Get-Download $zip
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::ExtractToDirectory($zip, $folder)
     $installer = Get-ChildItem -LiteralPath $folder -Recurse -Filter 'Installer.ps1' | Select-Object -First 1
