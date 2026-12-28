@@ -38,9 +38,9 @@ After you play, you get your top speed, distance, cars used, resets, crashes and
 
 ## Updates
 
-PC Scanner checks for a new version once a day. When there is one, your Flipper asks if you want it. Say yes and it updates the PC program, the BeamNG mod and the Flipper app, over USB or Bluetooth. You can also right-click the orange gauge near the clock.
+PC Scanner checks for a new version once a day. When there is one, your Flipper asks if you want it. Say yes and it updates the PC program, the BeamNG mod and the Flipper app, over USB or Bluetooth. To look for one right away, right-click the orange gauge near the clock and pick **Check for updates now**.
 
-Nothing is installed without asking. To turn the checks off, right-click the gauge and untick **Check for new versions**.
+Nothing is installed without asking. To turn the checks off, right-click the gauge and untick **Check by itself every day**.
 
 ## What you need
 

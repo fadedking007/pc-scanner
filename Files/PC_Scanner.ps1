@@ -35,7 +35,7 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '5.0'
+$version = '5.1'
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
 # Only one copy at a time
@@ -424,26 +424,39 @@ function Read-Version([string]$json) {
 }
 
 # Asks once a day, without making anything else wait
+$script:checkAsked = $false  # someone clicked "Check for updates now" and wants an answer
+
+# The number at the end makes sure it isn't an old copy from a cache
+function Start-Check { return (New-Object Net.WebClient).DownloadStringTaskAsync($source + 'update.json?' + (Get-Date).Ticks) }
+
 function Watch-Version {
-    if ($script:game) { return }   # no messages on the PC either while playing
+    if ($script:game -and -not $script:checkAsked) { return }   # no messages on the PC either while playing
+    $asked = $script:checkAsked
     if ($script:checkTask) {
         if (-not $script:checkTask.IsCompleted) { return }
         $task = $script:checkTask
         $script:checkTask = $null
-        if ($task.Status -ne 'RanToCompletion') { $script:checkNext = (Get-Date).AddHours(1); return }
+        $script:checkAsked = $false
+        if ($task.Status -ne 'RanToCompletion') {
+            $script:checkNext = (Get-Date).AddHours(1)
+            if ($asked) { Show-Note "Couldn't reach GitHub. Check your internet and try again" }
+            return
+        }
         $new = Read-Version $task.Result
-        if ($new -and (-not $script:newer -or $script:newer.Version -ne $new.Version)) {
+        if ($asked -and -not $new) { Show-Note "You have the newest version ($version)" }
+        if ($asked) { $script:offered = '' }   # so the Flipper asks again too
+        if ($new -and ($asked -or -not $script:newer -or $script:newer.Version -ne $new.Version)) {
             $script:newer = $new
             if ($script:updateItem) { $script:updateItem.Text = "Update to $($new.Version)"; $script:updateItem.Visible = $true }
             Show-Note "Version $($new.Version) is ready. Right-click the orange gauge to install it"
         }
         return
     }
-    if ((Get-Date) -lt $script:checkNext -or (Test-Path -LiteralPath $noCheckFile)) { return }
+    if (-not $asked -and ((Get-Date) -lt $script:checkNext -or (Test-Path -LiteralPath $noCheckFile))) { return }
     $script:checkNext = (Get-Date).AddHours(24)
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        $script:checkTask = (New-Object Net.WebClient).DownloadStringTaskAsync($source + 'update.json')
+        $script:checkTask = Start-Check
     } catch { $script:checkTask = $null }
 }
 
@@ -1291,11 +1304,12 @@ if ($Background) {
         $script:updateItem = $menu.Items.Add('Update')
         $script:updateItem.Visible = $false
         $script:updateItem.add_Click({ $script:clicked = $true })
-        $checkItem = $menu.Items.Add('Check for new versions')
+        $menu.Items.Add('Check for updates now').add_Click({ $script:checkAsked = $true })
+        $checkItem = $menu.Items.Add('Check by itself every day')
         $checkItem.Checked = -not (Test-Path -LiteralPath $noCheckFile)
         $checkItem.add_Click({
             if ($this.Checked) { [IO.File]::WriteAllText($noCheckFile, 'Delete this file to check for new versions again.') }
-            else { Remove-Item -LiteralPath $noCheckFile; $script:checkNext = [datetime]::MinValue }
+            else { Remove-Item -LiteralPath $noCheckFile }
             $this.Checked = -not $this.Checked
         })
         $menu.Items.Add('Stop PC Scanner').add_Click({ $script:stop = $true })
