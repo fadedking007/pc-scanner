@@ -473,8 +473,8 @@ int32_t pc_scanner_app(void* arg) {
         bool drove = p->drive.count != drives;
         if(drove) last_drive = now;
         // About 45 times a second. Any faster and the screen only smears it.
-        bool shook = now - last_shake >= 20 && p->page == PAGE_DRIVE && p->drive.view < 2 &&
-                     (drive_jolting(p) || (p->set[SetShake] == SHAKE_FAST && drive_pull(p)));
+        bool shook = now - last_shake >= 20 && drive_shakes(p) &&
+                     (drive_jolting(p) || (p->drive.view < 2 && p->set[SetShake] == SHAKE_FAST && drive_pull(p)));
         bool blinked = drive_flash(p) != was_lit && p->page == PAGE_DRIVE;
         if(shook) {
             last_shake = now;

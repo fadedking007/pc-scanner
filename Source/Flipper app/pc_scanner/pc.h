@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "4.6"
+#define APP_VERSION "4.7"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -383,6 +383,10 @@ void limit_line(Pc* p, const char* s);
 void map_draw(Canvas* c, const Pc* p);
 // True for a second after a crash
 bool drive_jolting(const Pc* p);
+// How far the crash shake moves things right now, to the right or down
+int drive_heave(const Pc* p, bool down);
+// True on the screens that shake
+bool drive_shakes(const Pc* p);
 // A USB or Bluetooth symbol, 7 dots wide and 9 high
 void link_draw(Canvas* c, const Pc* p, int x, int y);
 void drive_draw(Canvas* c, const Pc* p);

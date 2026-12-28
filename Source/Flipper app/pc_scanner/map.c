@@ -107,7 +107,9 @@ void map_draw(Canvas* c, const Pc* p) {
         text(c, 45, "Needs the BeamNG mod");
         return;
     }
-    const int cx = 64, cy = 44; // the car: a bit low, to see more of what's ahead
+    // A crash shakes all of it
+    const int ox = drive_heave(p, false), oy = drive_heave(p, true);
+    const int cx = 64 + ox, cy = 44 + oy; // the car: a bit low, to see more of what's ahead
     float a = m->way * 6.2832f / 3600, si = pc_sine(a), co = pc_sine(a + 1.5708f);
     // The game's messages have some time in between, so the car is moved along until the next one
     uint32_t age = p->drive.clock - m->when;
@@ -155,11 +157,11 @@ void map_draw(Canvas* c, const Pc* p) {
     canvas_draw_line(c, cx - 1, cy + 4, cx + 1, cy + 4);
     canvas_draw_dot(c, cx, cy + 3);
     // which way is north
-    canvas_draw_disc(c, 9, 9, 9);
+    canvas_draw_disc(c, 9 + ox, 9 + oy, 9);
     canvas_set_color(c, ColorBlack);
-    canvas_draw_circle(c, 9, 9, 8);
+    canvas_draw_circle(c, 9 + ox, 9 + oy, 8);
     canvas_set_font(c, FontSecondary);
-    int nx = 9 - (int)(5 * si + (si < 0 ? -0.5f : 0.5f)), ny = 9 - (int)(5 * co + (co < 0 ? -0.5f : 0.5f));
-    canvas_draw_line(c, 9, 9, nx, ny);
+    int nx = 9 + ox - (int)(5 * si + (si < 0 ? -0.5f : 0.5f)), ny = 9 + oy - (int)(5 * co + (co < 0 ? -0.5f : 0.5f));
+    canvas_draw_line(c, 9 + ox, 9 + oy, nx, ny);
     canvas_draw_disc(c, nx, ny, 1);
 }

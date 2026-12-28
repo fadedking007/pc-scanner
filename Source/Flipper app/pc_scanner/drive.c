@@ -156,13 +156,17 @@ void force_line(Pc* p, const char* s) {
     }
 }
 
+bool drive_shakes(const Pc* p) {
+    return p->page == PAGE_DRIVE && (p->drive.view < 2 || p->drive.view == VIEW_MAP);
+}
+
 bool drive_jolting(const Pc* p) {
     return p->drive.jolt && p->set[SetCrash] && p->drive.clock - p->drive.jolt_ms < JOLT_MS;
 }
 
 // The crash shake: slow, wide swings that die out. It only goes right and down from where things
 // belong, because drawing doesn't work left of or above the screen.
-static int heave(const Pc* p, bool down) {
+int drive_heave(const Pc* p, bool down) {
     if(!drive_jolting(p)) return 0;
     uint32_t age = p->drive.clock - p->drive.jolt_ms;
     float left = 1.0f - (float)age / JOLT_MS;
@@ -550,7 +554,7 @@ static void lamps(Canvas* c, const Pc* p, int x, int y) {
 
 static void view_race(Canvas* c, const Pc* p) {
     const Drive* d = &p->drive;
-    int ox = heave(p, false), oy = heave(p, true); // after a crash
+    int ox = drive_heave(p, false), oy = drive_heave(p, true); // after a crash
     int32_t top = dial_top(d), w = d->v[DRpm] * 126 / top;
     int pull = drive_pull(p), y = 0;
     if(pull) { // the bar jumps up and down and its end trembles
@@ -588,7 +592,7 @@ static int rnd(float v) {
 
 static void view_dial(Canvas* c, const Pc* p) {
     const Drive* d = &p->drive;
-    int ox = heave(p, false), oy = heave(p, true); // after a crash
+    int ox = drive_heave(p, false), oy = drive_heave(p, true); // after a crash
     // The whole gauge shakes, and the needle a bit more
     int pull = drive_pull(p), size = (pull + 1) / 2;
     const int cx = 37 + ox + shake(p, size, 0), cy = 35 + oy + shake(p, size, 1), r = 33;
@@ -885,6 +889,7 @@ static void view_force(Canvas* c, const Pc* p) {
 }
 
 static void view_map(Canvas* c, const Pc* p) {
+    int ox = drive_heave(p, false), oy = drive_heave(p, true); // after a crash
     map_draw(c, p);
     // The corners get a clean background, so the roads don't run through the text
     char s[8];
@@ -895,28 +900,28 @@ static void view_map(Canvas* c, const Pc* p) {
     const char* unit = metric(p) ? "km/h" : "mph";
     int all = w + 3 + canvas_string_width(c, unit);
     canvas_set_color(c, ColorWhite);
-    canvas_draw_box(c, 0, 52, all + 2, 12);
-    canvas_draw_box(c, p->battery == NONE ? 118 : 101, 0, 27, 11);
+    canvas_draw_box(c, ox, 52 + oy, all + 2, 12);
+    canvas_draw_box(c, ox + (p->battery == NONE ? 118 : 101), oy, 27, 11);
     canvas_set_color(c, ColorBlack);
-    canvas_draw_str(c, w + 3, 62, unit);
+    canvas_draw_str(c, ox + w + 3, 62 + oy, unit);
     canvas_set_font(c, FontPrimary);
-    canvas_draw_str(c, 1, 62, s);
-    limit_draw(c, p, all + 5, 52, false);
+    canvas_draw_str(c, ox + 1, 62 + oy, s);
+    limit_draw(c, p, ox + all + 5, 52 + oy, false);
     canvas_set_font(c, FontSecondary);
-    link_draw(c, p, 120, 1);
-    battery_draw(c, p, 118, 9);
+    link_draw(c, p, 120 + ox, 1 + oy);
+    battery_draw(c, p, 118 + ox, 9 + oy);
     if(p->set[SetPlace] && p->drive.map.placed) { // the game's own numbers, in meters
         char x[16], y[16];
         snprintf(x, sizeof(x), "X %ld", (long)p->drive.map.x / 4);
         snprintf(y, sizeof(y), "Y %ld", (long)p->drive.map.y / 4);
-        int a = canvas_string_width(c, x), b = canvas_string_width(c, y), left = 126 - (a > b ? a : b);
+        int a = canvas_string_width(c, x), b = canvas_string_width(c, y), left = 126 + ox - (a > b ? a : b);
         canvas_set_color(c, ColorWhite);
-        canvas_draw_box(c, left - 2, 44, 130 - left, 20);
+        canvas_draw_box(c, left - 2, 44 + oy, 130 + ox - left, 20);
         canvas_set_color(c, ColorBlack);
-        canvas_draw_str(c, left, 53, x);
-        canvas_draw_str(c, left, 62, y);
+        canvas_draw_str(c, left, 53 + oy, x);
+        canvas_draw_str(c, left, 62 + oy, y);
     }
-    if(drive_flash(p)) shift_box(c, 44, 0, 40, 11);
+    if(drive_flash(p)) shift_box(c, 44 + ox, oy, 40, 11);
 }
 
 void drive_draw(Canvas* c, const Pc* p) {
@@ -937,7 +942,7 @@ void drive_draw(Canvas* c, const Pc* p) {
             canvas_set_color(c, ColorBlack);
             shift_title(c, p);
         } else {
-            int ox = heave(p, false), oy = heave(p, true);
+            int ox = drive_heave(p, false), oy = drive_heave(p, true);
             link_draw(c, p, ox + (d->view ? 119 : 29), oy + (d->view ? 54 : 16));
             if(d->view || !drive_shift(p)) battery_draw(c, p, ox + (d->view ? 89 : 120), oy + (d->view ? 62 : 63));
         }
