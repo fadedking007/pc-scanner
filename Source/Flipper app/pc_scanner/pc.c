@@ -245,6 +245,7 @@ bool pc_parse(Pc* p, char* line) {
     if(!p->live && p->set[SetBoot]) {
         p->booting = true;
         p->boot_frame = p->frame;
+        p->boot_wait = 0;
     }
     p->live = true;
     return true;
@@ -349,6 +350,16 @@ void pc_turn(Pc* p, int way) {
     while(!pc_page_shown(p, p->page));
     if(from == PAGE_GAME) p->game.recap = false; // seen it
     if(from == PAGE_SETTINGS) p->folder = p->set_sel = 0;
+}
+
+void pc_boot_tick(Pc* p) {
+    if(!p->live) p->booting = false;
+    if(!p->booting) return;
+    if(!p->host[0] && p->boot_wait < 50) { // readings can come first, right after the app was opened again
+        p->boot_wait++;
+        p->boot_frame = p->frame;
+    }
+    if(p->frame - p->boot_frame >= BOOT_FRAMES(p)) pc_boot_end(p);
 }
 
 void pc_boot_end(Pc* p) {

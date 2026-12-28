@@ -158,6 +158,7 @@ To look for one right away, right-click the orange gauge near the clock and pick
 
 | Version | |
 |---|---|
+| **6.8** | The start-up screen always shows everything, also right after an update |
 | **6.7** | Finds the real CPU temperature: reads LibreHardwareMonitor, HWiNFO, Core Temp, MSI Afterburner, AIDA64 and GPU-Z, spots fake sensors, and shows the source on the start-up screen |
 | **6.6** | A picture and a description for the mod in BeamNG's Mods menu |
 | **6.5** | Low, med and high for the leaning and bumps |

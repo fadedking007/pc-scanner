@@ -81,6 +81,10 @@ Check 'and what to do about it' ((Get-TempTip) -like '*Install Core Temp*') 'Tru
 Reset; $x = Now 8; $x = Get-TempLine; $script:open = 'HWiNFO64'; $script:shared['Global\HWiNFO_SENS_SM2'] = HWiNFO $rows; $script:monitorCheck = 0; $y = Now 8; $y = Get-TempLine
 Reset; $z = Run (@(, @(8, @{ TZ = 60 })) + @(, @(5, @{ TZ = 53 }))); Check 'the line for the start-up screen' "$x $y $(Get-TempLine)" 'Q,- Q,HWiNFO memory Q,Windows ACPI'
 
+# The app asks for the names when it was just opened
+$a = $code.IndexOf('function Read-App('); . ([scriptblock]::Create($code.Substring($a, $code.IndexOf("`n}", $a) + 2 - $a)))
+$x = foreach ($hello in 'PCSCAN3 87 6.8 new', 'PCSCAN3 87 6.8 map0 new page=0', 'PCSCAN3 87 6.8 map0', 'PCSCAN3 87 6.6 brk', '') { $script:nameWant = $false; Read-App $hello; "$([int]$script:nameWant)" }; Check 'the app asks for the names' "$x $($script:app.Version)" '1 1 0 0 0 6.6'
+
 # The second worker, which reads while you drive, needs every one of these too
 $a = $code.IndexOf('function Start-Worker'); $part = $code.Substring($a, $code.IndexOf("`n}", $a) - $a)
 $need = 'Test-Zone', 'Read-Monitor', 'Read-Zones', 'Read-Temps', 'Read-Source', 'Read-Shared', 'Get-Letters', 'New-Temp', 'Find-Temps', 'Pick-Temp', 'Add-Sensors', 'zoneSeen', 'cs', 'tempNames', 'tempPrograms', 'cpuNames', 'gpuNames' | Where-Object { $part -notlike "*'$_'*" }

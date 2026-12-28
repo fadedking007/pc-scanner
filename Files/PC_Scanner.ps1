@@ -35,8 +35,8 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '6.7'
-$appVersion = '6.7'   # the Flipper app that comes with it. It only changes when the app does
+$version = '6.8'
+$appVersion = '6.8'   # the Flipper app that comes with it. It only changes when the app does
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
 # Only one copy at a time
@@ -523,6 +523,7 @@ function Install-Newer {
 # Remembers which app is on the Flipper
 function Read-App([string]$said) {
     $at = $said.LastIndexOf('PCSCAN3')
+    if ($at -ge 0 -and $said.Substring($at) -match '^PCSCAN3 \d+ [\d.]+.* new\b') { $script:nameWant = $true }   # it was just opened
     if ($at -ge 0) { $script:mapWant = if ($said.Substring($at) -match ' map([01])') { [int]$Matches[1] } else { -1 }; $script:brakeWant = $said.Substring($at) -match ' brk' }
     if ($said -match 'PCSCAN3 (\d{1,3}) (\d{1,3}\.\d{1,3})\b') { $script:app = @{ Api = [int]$Matches[1]; Version = $Matches[2] } }
 }
@@ -1738,7 +1739,8 @@ while (-not $script:stop) {
     Add-GameReading $r
     $values = foreach ($k in $order) { [math]::Max($None, (Int $r[$k])) }
     $lines = @('S,' + ($values -join ','))
-    if ($tick % 15 -eq 0 -and ($tick -eq 0 -or -not $driving)) {
+    if ($script:nameWant -or ($tick % 15 -eq 0 -and ($tick -eq 0 -or -not $driving))) {
+        $script:nameWant = $false
         $lines = @(('H,' + (Clean $cs.Name 20)), ('C,' + (Clean $cpuInfo.Name 26)), ('G,' + (Clean $card.Name 26)), (Get-TempLine)) + $lines
     }
     $idleLine = Get-IdleLine $tick

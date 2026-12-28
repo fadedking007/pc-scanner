@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "6.7"
+#define APP_VERSION "6.8"
 // How long the start-up screen stays, in tenths of a second, about. A bit longer with the line about temperatures.
 #define BOOT_FRAMES(p) ((p)->temps[0] ? 44 : 38)
 #define PAGES 10
@@ -401,6 +401,7 @@ typedef struct {
     // Start-up screen
     bool booting, sweep;
     uint32_t boot_frame;
+    uint8_t boot_wait; // how long it has waited for the names, in frames
     char temps[24]; // how the PC gets its temperatures, "-" if it can't, or empty if it never said
 } Pc;
 
@@ -450,6 +451,8 @@ bool saver_key(Pc* p, bool press, bool release);
 bool saver_dark(const Pc* p);
 void saver_draw(Canvas* c, const Pc* p);
 void pc_boot_end(Pc* p);
+// Once a frame: keeps the start-up screen going, and holds it until the PC said what it is
+void pc_boot_tick(Pc* p);
 // Moves a setting to its next choice
 void pc_next(Pc* p, Setting s);
 // The limit as a number, or 0 if that warning is off

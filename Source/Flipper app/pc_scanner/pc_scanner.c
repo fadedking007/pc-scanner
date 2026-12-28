@@ -531,9 +531,8 @@ int32_t pc_scanner_app(void* arg) {
             ease(&p->needle[1], p->booting ? 0 : p->sweep ? 100 : p->v[VGpu]);
             if(p->needle[0] > 97 && p->needle[1] > 97) p->sweep = false;
             p->frame++;
+            pc_boot_tick(p);
         }
-        if(p->booting && p->frame - p->boot_frame >= BOOT_FRAMES(p)) pc_boot_end(p);
-        if(!p->live) p->booting = false;
         if(p->job == JobSending && p->frame - p->job_frame > 80) {
             p->job = JobFailed;
             p->job_frame = p->frame;
@@ -574,6 +573,8 @@ int32_t pc_scanner_app(void* arg) {
                           p->page != PAGE_DRIVE || p->drive.view != VIEW_MAP    ? "" :
                           p->drive.map.roads[p->drive.map.now].id            ? " map1" :
                                                                                " map0";
+        // The PC may not have noticed that the app was opened again, so ask for the names
+        const char* unnamed = p->host[0] ? "" : " new";
         if(asking) {
             reply_len = snprintf(reply, sizeof(reply), "DO,%d,%u", p->fix, p->job_id);
             uint8_t sum = 0;
@@ -582,7 +583,7 @@ int32_t pc_scanner_app(void* arg) {
                 snprintf(reply + reply_len, sizeof(reply) - reply_len, "*%02X PCSCAN3\r\n", sum);
         } else {
             // Which firmware this is for and which version it is, so the PC can offer the right update
-            reply_len = snprintf(reply, sizeof(reply), "PCSCAN3 %u " APP_VERSION "%s page=%u\r\n", api_major, map, p->page);
+            reply_len = snprintf(reply, sizeof(reply), "PCSCAN3 %u " APP_VERSION "%s%s page=%u\r\n", api_major, map, unnamed, p->page);
         }
         // Over Bluetooth the PC looks at this by itself
         char text[64];
@@ -597,7 +598,7 @@ int32_t pc_scanner_app(void* arg) {
             if(asking)
                 snprintf(text, sizeof(text), "%s", reply);
             else
-                snprintf(text, sizeof(text), "PCSCAN3 %u " APP_VERSION "%s\r\n", api_major, map);
+                snprintf(text, sizeof(text), "PCSCAN3 %u " APP_VERSION "%s%s\r\n", api_major, map, unnamed);
         }
         if(u->state != UpdateOff) reply_len = snprintf(reply, sizeof(reply), "%s", text);
         size_t ble_n = strlen(text);
