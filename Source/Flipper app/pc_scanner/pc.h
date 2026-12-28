@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "5.4"
+#define APP_VERSION "6.0"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -100,6 +100,8 @@ typedef enum {
     SetLimit, // show the speed limit
     SetSaver, // which screen saver, or 0 for none
     SetSaverAfter,
+    SetTurns, // say when a turn is coming up on the other dashboard screens, see TURNS_BUZZ
+    SetRoute, // open the map when a route is set
     SetCount,
     SetTest = SetCount, // a button at the end of the list, not a setting
     SetShow, // also a button: the screen saver right now
@@ -199,6 +201,52 @@ typedef struct {
     float zoom; // meters in one dot
 } Map;
 
+// What to do at a turn. Must match the BeamNG mod.
+typedef enum {
+    TurnNone,
+    TurnSlightLeft,
+    TurnLeft,
+    TurnSharpLeft,
+    TurnSlightRight,
+    TurnRight,
+    TurnSharpRight,
+    TurnAround,
+    TurnStop, // a stop on the way
+    TurnGoal,
+    TurnKeepLeft,
+    TurnKeepRight = 13,
+    TurnCount,
+} Turn;
+
+typedef enum {
+    NavOff, // no route
+    NavOn,
+    NavLost, // off the route
+    NavNew, // the game just found a new way
+    NavArrived,
+} NavState;
+
+#define TURNS_BUZZ 2
+#define ROUTE_PART 36 // points in one message
+#define ROUTE_POINTS (3 * ROUTE_PART)
+
+// The part of the route near the car, in 1/4 meters from x, y
+typedef struct {
+    uint8_t id, parts, got; // id is 0 if there's nothing here
+    uint8_t count;
+    int32_t x, y;
+    int16_t at[ROUTE_POINTS][2];
+} Route;
+
+typedef struct {
+    uint8_t id, state, turn, then, done, stops;
+    int32_t near, gap, left, secs; // meters to the turn, from there to the next, and to the end
+    int32_t told; // which turn it already buzzed for
+    bool ping; // buzz once
+    uint32_t when;
+    Route line, next; // the one to show, and one that's being filled
+} Nav;
+
 typedef struct {
     int32_t v[DCount];
     uint32_t count;
@@ -228,6 +276,7 @@ typedef struct {
     uint8_t points;
     int32_t g_up, g_max, g_hit;
     Map map;
+    Nav nav;
     int32_t limit; // of this road in cm a second, or 0
     uint32_t sign; // the same as flash, for the speed limit sign
     uint32_t flash; // how far into a beat the shift light is, 60000 is a whole one
@@ -426,6 +475,18 @@ void road_line(Pc* p, const char* s);
 void place_line(Pc* p, const char* s);
 void limit_line(Pc* p, const char* s);
 void map_draw(Canvas* c, const Pc* p);
+void nav_line(Pc* p, const char* s);
+void route_line(Pc* p, const char* s);
+NavState nav_state(const Pc* p);
+// Meters to the next turn right now
+int32_t nav_near(const Pc* p);
+// True when there's something to say: a turn is close, or it's off the route
+bool nav_soon(const Pc* p);
+void nav_sign(Canvas* c, Turn turn, int x, int y);
+const char* nav_name(Turn turn);
+const char* nav_far(bool metric, char* s, size_t n, int32_t meters);
+void nav_draw(Canvas* c, const Pc* p, bool metric, int ox, int oy);
+bool nav_hint(Canvas* c, const Pc* p, bool metric, int x, int y, int w);
 // True for a second after a crash
 bool drive_jolting(const Pc* p);
 // How far the crash shake moves things right now, to the right or down

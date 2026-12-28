@@ -1,6 +1,6 @@
 # PC Scanner for Flipper Zero
 
-Like a car's OBD2 reader, but for your PC. Your Flipper shows live temperatures and usage, notices when you start a game, and turns into a working dashboard for BeamNG.drive, with a tachometer, g-force meter and mini map. It works over USB or Bluetooth.
+Like a car's OBD2 reader, but for your PC. Your Flipper shows live temperatures and usage, notices when you start a game, and turns into a working dashboard for BeamNG.drive, with a tachometer, g-force meter, mini map and turn-by-turn navigation. It works over USB or Bluetooth.
 
 ![A drive in BeamNG: launching, crashing and following the map](Pictures/demo.gif)
 
@@ -53,6 +53,23 @@ After you play, you get your top speed, distance, cars used, resets, crashes and
 
 ![After you play](Pictures/after-you-play.png)
 
+### Navigation
+
+![Driving a route with two stops](Pictures/navigation.gif)
+
+Set a destination on BeamNG's own map (press M in the game), like you always do. Your Flipper copies that route and guides you there. There's nothing to set up.
+
+- **The route** is a thick line on the mini map, with a flag at the end. The map zooms in for each turn.
+- **The next turn** is at the top, with a sign, the distance, and a second sign if another turn comes right after it.
+- **Your progress** is in the corner: a bar, the distance and the time left.
+- **Wrong turn?** It says when you're off the route or going the wrong way. BeamNG finds a new route, and the Flipper follows it.
+- **Stops** on the way are shown too, if the route has them. BeamNG's map only sets one destination, so those come from missions or other mods.
+- **On the other dashboard screens**, a small sign shows up when a turn is close. It can buzz too.
+
+![Navigation](Pictures/navigation.png)
+
+In the settings, under **BeamNG**, **Turn alerts** is for the small sign and the buzz, and **Route opens map** switches to the map when you set a new destination.
+
 ### Screen savers
 
 ![Screen savers](Pictures/screen-savers.gif)
@@ -97,6 +114,7 @@ Open an [issue](https://github.com/fadedking007/pc-scanner/issues) and say what 
 
 - **CPU temperature** comes from Windows, and some PCs only give a rough number or none. For the real sensor, run [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) and PC Scanner uses it by itself.
 - **Speed limits and the mini map** come from the roads that BeamNG's traffic uses. Some dirt paths are missing, and the limits may not match the signs in the game.
+- **Navigation** uses the route that BeamNG picked. The turns are worked out from the shape of the roads, so an odd junction can get an odd sign. The time left goes by the speed limits.
 - **Crashes** in the BeamNG recap are a guess, based on sudden jumps in damage.
 - **Car code numbers** are matched to BeamNG's damage by hand. They're for fun, not for fixing a real car.
 
@@ -107,7 +125,7 @@ Open an [issue](https://github.com/fadedking007/pc-scanner/issues) and say what 
 - The Flipper can only ask the PC for seven things: restart, open Storage, Power or Battery settings, open Task Manager, stop the program, or install an update. A restart needs a long press.
 - To notice games, it asks Windows for the file name of the program in front. It never touches the game itself. For Roblox, it also looks in Roblox's own log on your PC for lines about joining and leaving a game.
 - For the screen saver, it asks Windows how many seconds ago the mouse or keyboard was used. It never sees what you type.
-- The BeamNG mod only reads values. It sends them to your own PC, not over the network.
+- The BeamNG mod only reads values, including the route on the game's map. It never changes your route, your car or the game. It sends them to your own PC, not over the network.
 
 ## What's in here
 

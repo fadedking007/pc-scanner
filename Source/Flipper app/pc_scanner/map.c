@@ -63,6 +63,12 @@ void place_line(Pc* p, const char* s) {
     m->placed = true;
     // Zooms out when going faster: 1.6 meters in a dot when parked, 4.5 at 200 mph
     float want = 1.6f + (p->drive.v[DSpeed] > 9000 ? 9000 : p->drive.v[DSpeed]) * 2.9f / 9000;
+    // Close to a turn it zooms back in, so the turn is always on the screen but never tiny
+    if(nav_state(p) && nav_state(p) != NavLost && p->drive.nav.turn && nav_near(p) < 160) {
+        float close = nav_near(p) / 32.0f;
+        if(close < 1.3f) close = 1.3f;
+        if(close < want) want = close;
+    }
     if(m->zoom < 1) m->zoom = want;
     m->zoom += (want - m->zoom) * 0.08f;
 }
@@ -91,6 +97,63 @@ static bool cut(float* x1, float* y1, float* x2, float* y2) {
     *x1 += dx * from;
     *y1 += dy * from;
     return true;
+}
+
+// The route is a thick line that starts at the car
+static void route(Canvas* c, const Pc* p, float x, float y, float si, float co, int cx, int cy, float size) {
+    const Nav* n = &p->drive.nav;
+    const Route* r = &n->line;
+    if(!nav_state(p) || !r->id || r->id != n->id || r->count < 2) return;
+    // where the car is on it
+    float best = 1e12f, bx = 0, by = 0;
+    int from = 0;
+    x -= r->x;
+    y -= r->y;
+    for(int i = 0; i + 1 < r->count; i++) {
+        float ax = r->at[i][0], ay = r->at[i][1], dx = r->at[i + 1][0] - ax, dy = r->at[i + 1][1] - ay;
+        float len = dx * dx + dy * dy, t = len > 0 ? ((x - ax) * dx + (y - ay) * dy) / len : 0;
+        if(t < 0) t = 0;
+        if(t > 1) t = 1;
+        float ex = ax + t * dx - x, ey = ay + t * dy - y, far = ex * ex + ey * ey;
+        // The route is sent from a bit behind the car, so the first good place is the right one
+        if(far < best * 0.8f - 16) {
+            best = far;
+            from = i;
+            bx = ex;
+            by = ey;
+        }
+    }
+    float ax = cx + (bx * co - by * si) * size, ay = cy - (bx * si + by * co) * size;
+    if(n->state == NavLost) { // a dotted line back to it
+        float dx = ax - cx, dy = ay - cy, a = dx < 0 ? -dx : dx, b = dy < 0 ? -dy : dy;
+        int steps = (a > b ? a : b) / 4;
+        for(int i = 2; i < steps && i < 40; i++) {
+            float px = cx + dx * i / steps, py = cy + dy * i / steps;
+            if(px >= 0 && py >= 0 && px < 127 && py < 63) canvas_draw_box(c, px, py, 2, 2);
+        }
+    }
+    for(int i = from + 1; i < r->count; i++) {
+        float dx = r->at[i][0] - x, dy = r->at[i][1] - y;
+        float zx = cx + (dx * co - dy * si) * size, zy = cy - (dx * si + dy * co) * size;
+        bool tall = (zx - ax) * (zx - ax) < (zy - ay) * (zy - ay);
+        for(int k = -2; k <= 2; k++) {
+            float e[4] = {ax + (tall ? k : 0), ay + (tall ? 0 : k), zx + (tall ? k : 0), zy + (tall ? 0 : k)};
+            if(cut(&e[0], &e[1], &e[2], &e[3])) canvas_draw_line(c, e[0] + 0.5f, e[1] + 0.5f, e[2] + 0.5f, e[3] + 0.5f);
+        }
+        // Rounds the corners off
+        if(zx >= 2 && zy >= 2 && zx < 126 && zy < 62) canvas_draw_disc(c, zx + 0.5f, zy + 0.5f, 2);
+        ax = zx;
+        ay = zy;
+    }
+    // A flag at the end, if the end is on here
+    const int16_t* z = r->at[r->count - 1];
+    bool all = z[0] > -2040 && z[0] < 2040 && z[1] > -2040 && z[1] < 2040;
+    if(all && ax >= 3 && ay >= 14 && ax < 118 && ay < 62) {
+        canvas_set_color(c, ColorWhite);
+        canvas_draw_box(c, ax - 2, ay - 12, 14, 14);
+        canvas_set_color(c, ColorBlack);
+        nav_sign(c, TurnGoal, ax, ay - 10);
+    }
 }
 
 static void text(Canvas* c, int y, const char* s) {
@@ -132,7 +195,8 @@ void map_draw(Canvas* c, const Pc* p) {
         canvas_draw_line(c, x1, y1, x2, y2);
         // Wider roads get wider lines
         float wide = r->width[i] / m->zoom;
-        int more = wide >= 4.5f ? 2 : wide >= 2.5f ? 1 : 0;
+        // With a route, the other roads stay thin so that it stands out
+        int more = nav_state(p) ? 0 : wide >= 4.5f ? 2 : wide >= 2.5f ? 1 : 0;
         bool tall = dx * dx < dy * dy;
         for(int k = 1; k <= more; k++) {
             int by = k == 1 ? 1 : -1;
@@ -145,6 +209,7 @@ void map_draw(Canvas* c, const Pc* p) {
         canvas_set_font(c, FontSecondary);
         text(c, 24, "No roads around here");
     }
+    route(c, p, px + r->x, py + r->y, si, co, cx, cy, size);
     // the car, with a light edge around it
     canvas_set_color(c, ColorWhite);
     canvas_draw_disc(c, cx, cy + 1, 6);
@@ -156,7 +221,8 @@ void map_draw(Canvas* c, const Pc* p) {
     canvas_set_color(c, ColorWhite);
     canvas_draw_line(c, cx - 1, cy + 4, cx + 1, cy + 4);
     canvas_draw_dot(c, cx, cy + 3);
-    // which way is north
+    // which way is north. The next turn needs that corner more.
+    if(nav_state(p)) return;
     canvas_draw_disc(c, 9 + ox, 9 + oy, 9);
     canvas_set_color(c, ColorBlack);
     canvas_draw_circle(c, 9 + ox, 9 + oy, 8);

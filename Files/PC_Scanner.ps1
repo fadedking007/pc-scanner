@@ -35,7 +35,7 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '5.4'
+$version = '6.0'
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
 # Only one copy at a time
@@ -1127,7 +1127,9 @@ function Update-Gauge {
         if ($script:gauge) {
             $script:gauge.Close()
             $script:gauge = $null
-            $script:extra = $script:extraSent = ''
+            $script:extra = $script:extraSent = $script:nav = $script:navSent = ''
+            $script:route = $null
+            $script:routeQueue.Clear()
             (Get-Process -Id $PID).PriorityClass = 'BelowNormal'
         }
         $script:gaugeBusy = $false
@@ -1191,6 +1193,34 @@ function Get-LimitLine {
     return "J,$($script:limit)"
 }
 
+# The route on the game's map. The next turn goes along five times a second, and right away when something
+# changes. The Flipper counts down in between. The line on the map goes ahead of the roads.
+$script:nav = ''
+$script:navSent = ''
+$script:navClock = [Diagnostics.Stopwatch]::StartNew()
+$script:route = $null
+$script:routeQueue = New-Object Collections.Queue
+
+function Get-NavLine {
+    if (-not $script:nav) { return $null }
+    $key = ($script:nav.Split(',')[1, 2, 3, 5]) -join ','
+    if ($key -eq $script:navSent -and $script:navClock.ElapsedMilliseconds -lt $(if ($key -like '*,0,0,0') { 1500 } else { 190 })) { return $null }
+    $line = $script:nav
+    $script:nav = ''
+    $script:navSent = $key
+    $script:navClock.Restart()
+    return $line
+}
+
+function Read-Route([string]$said) {
+    if ($said -notmatch '^PCSCANROUTE\|((\d{1,2})\|([1-3])\|([1-3])\|(-?\d{1,6}\|-?\d{1,6}))\|([0-o]{4,144})$') { return }
+    $id = "$($Matches[2]) $($Matches[4]) $($Matches[5])"
+    # The mod says it all again every 5 seconds, in case the Flipper missed some
+    if (-not $script:route -or $script:route.Id -ne $id -or $Matches[3] -eq '1') { $script:route = @{ Id = $id; Count = [int]$Matches[4]; Lines = @{} } }
+    $script:route.Lines[[int]$Matches[3]] = 'r,' + $Matches[1].Replace('|', ',') + ',' + $Matches[6]
+    if ($script:route.Lines.Count -eq $script:route.Count) { $script:routeQueue.Clear(); foreach ($n in 1..$script:route.Count) { $script:routeQueue.Enqueue($script:route.Lines[$n]) } }
+}
+
 # The next line for the map, if it's open
 function Get-MapLine {
     if ($script:mapWant -lt 0) { return $null }
@@ -1207,6 +1237,7 @@ function Get-MapLine {
     }
     # They take turns, so the car keeps moving while roads are coming in
     $script:roadTurn = -not $script:roadTurn
+    if ($script:roadTurn -and $script:routeQueue.Count) { return $script:routeQueue.Dequeue() }
     if ($script:roadTurn -and $script:roadQueue.Count) { $script:roadsWhen = Get-Date; return $script:roadQueue.Dequeue() }
     $line = $script:place
     $script:place = ''
@@ -1233,7 +1264,7 @@ function Read-Gauge {
                     # Several messages can be waiting, so the crash in an older one mustn't get lost
                     $script:hit = [math]::Max($script:hit, [int]$g[3])
                 }
-            } elseif ($said -match '^PCSCANLIMIT\|(\d{1,5})$') { $script:limit = [int]$Matches[1] } elseif ($said.StartsWith('PCSCANROAD')) { Read-Road $said } else { Read-Extra $said }
+            } elseif ($said -match '^PCSCANLIMIT\|(\d{1,5})$') { $script:limit = [int]$Matches[1] } elseif ($said -match '^PCSCANNAV((\|\d{1,7}){10})$') { $script:nav = 'n' + $Matches[1].Replace('|', ',') } elseif ($said.StartsWith('PCSCANROUTE')) { Read-Route $said } elseif ($said.StartsWith('PCSCANROAD')) { Read-Road $said } else { Read-Extra $said }
         }
     }
     if ($drive) {
@@ -1305,6 +1336,8 @@ function Send-Driving([int]$ms, [scriptblock]$send) {
                 & $send $line
                 $g = Get-ForceLine
                 if ($g) { & $send $g }
+                $turn = Get-NavLine
+                if ($turn) { & $send $turn }
                 $sign = Get-LimitLine
                 if ($sign) { & $send $sign }
                 $map = Get-MapLine

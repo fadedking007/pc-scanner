@@ -2,7 +2,8 @@
 --
 -- Sends short text messages to PC Scanner on this same PC (127.0.0.1, port 4444): speed, revs and
 -- the rest of the dashboard about 40 times a second, and warning lights, broken parts, the car's
--- name, resets and jumps about 10 times a second. It also sends the roads around the car and the speed limit. No game settings are needed.
+-- name, resets and jumps about 10 times a second. It also sends the roads around the car, the speed limit, and the
+-- route that's set on the game's map. No game settings are needed.
 -- It only reads values. It never changes anything about the car or the game.
 
 local M = {}
@@ -127,6 +128,7 @@ end
 -- The game's own road map (the one traffic uses) is turned into short straight lines once. After that
 -- the ones around the car are sent every time it has gone 100 meters.
 
+local town -- the junctions, for the navigation: links, places, sizes, and which one is at a spot
 local roads -- all lines in the level: x1, y1, x2, y2, width
 local grid = {} -- which lines are in each square of 100 by 100 meters
 local builder -- does the work a bit at a time, so the game doesn't stutter
@@ -170,7 +172,7 @@ end
 
 local function buildRoads(data)
   local graph, places, sizes = data.graph, data.positions, data.radius
-  local links, done, count = {}, {}, 0
+  local links, done, count, near = {}, {}, 0, {}
   local function rest()
     count = count + 1
     if count % 400 == 0 then coroutine.yield() end
@@ -185,6 +187,7 @@ local function buildRoads(data)
         links[b][a] = true
       end
     end
+    if places[a] then near[math.floor(places[a].x) * 65536 + math.floor(places[a].y)] = a end
     rest()
   end
   local function key(a, b)
@@ -238,6 +241,7 @@ local function buildRoads(data)
   for a, others in pairs(links) do
     for b in pairs(others) do follow(a, b) end
   end
+  town = {links = links, places = places, sizes = sizes, near = near}
 end
 
 -- 0 to 4095 in two letters. Uses none of the characters that mean something in a message.
@@ -285,6 +289,402 @@ local function sendRoads(px, py)
     local text = {}
     for i = (part - 1) * EACH + 1, math.min(part * EACH, total) do text[#text + 1] = near[i][2] end
     udp:sendto(string.format("PCSCANROAD|%d|%d|%d|%d|%d|%s", mapSet, part, parts, ax, ay, table.concat(text)), "127.0.0.1", 4444)
+  end
+end
+
+-- ---------- navigation ----------
+-- The route is the one on the game's own map. The game picks the way and finds a new one after a wrong
+-- turn. This only asks for a copy of it, and works out the turns, distances and time from that.
+
+-- Runs in the game itself, where the route is. Answers with the route when it's not the one we have.
+local asker = [==[
+rawset(_G, "pcScannerNav", (function()
+  local kept = {n = 0, len = 0}
+  local function spot(w)
+    if type(w) == "string" then
+      local node = map.getMap().nodes[w]
+      return node and node.pos
+    end
+    if type(w) == "table" and type(w[1]) == "number" then return {x = w[1], y = w[2]} end
+    return w
+  end
+  local function stops(g)
+    local list, all = {}, g.endWP
+    if type(all) ~= "table" or type(all[1]) == "number" or all.x then return "" end
+    for i = 1, #all - 1 do
+      local p = spot(all[i])
+      if p then list[#list + 1] = string.format("%.1f,%.1f", p.x, p.y) end
+    end
+    return table.concat(list, ";")
+  end
+  local function look(have)
+    local g = core_groundMarkers
+    local path = g and g.routePlanner and g.routePlanner.path
+    local count = path and #path or 0
+    if g and g.currentlyHasTarget and not g.currentlyHasTarget() and not g.endWP then count = 0 end
+    if count < 2 then count = 0 end
+    -- Driving along only takes points off the start. The first one is the car, so it always moves.
+    local same, gone = have == kept.n and (count == 0) == (kept.len == 0), kept.len - count
+    if same and count > 0 then
+      same = gone >= 0
+      for i = count, 2, -1 do
+        if not same then break end
+        local p, q = path[i].pos, kept[i + gone]
+        same = math.abs(p.x - q[1]) < 0.1 and math.abs(p.y - q[2]) < 0.1
+      end
+      -- Off the route, the way back can be the same roads again. Then only the first piece is new.
+      if same then
+        local p, near = path[1].pos, 1e18
+        for i = 1 + gone, kept.len - 1 do
+          local a, b = kept[i], kept[i + 1]
+          local dx, dy = b[1] - a[1], b[2] - a[2]
+          local t = math.max(0, math.min(1, ((p.x - a[1]) * dx + (p.y - a[2]) * dy) / math.max(0.01, dx * dx + dy * dy)))
+          near = math.min(near, (p.x - a[1] - t * dx) ^ 2 + (p.y - a[2] - t * dy) ^ 2)
+        end
+        if near < 625 then kept.off = nil else kept.off = kept.off or os.clock() end
+        same = not kept.off or os.clock() - kept.off < 1.2
+      end
+    end
+    if same or (have == kept.n and kept.at and os.clock() - kept.at < 0.8 and count > 0 and kept.len > 0) then return kept.n end
+    local text, n = {}, kept.n % 9999 + 1
+    kept = {n = n, len = count, at = os.clock()}
+    for i = 1, count do
+      local p = path[i].pos
+      kept[i] = {p.x, p.y}
+      text[i] = string.format("%.1f,%.1f", p.x, p.y)
+    end
+    local fine, extra = pcall(stops, g)
+    return n, table.concat(text, ";"), fine and extra or ""
+  end
+  return function(id, have)
+    local car = getObjectByID and getObjectByID(id) or be:getObjectByID(id)
+    if not car then return end
+    local ok, n, text, extra = pcall(look, have)
+    if not ok then
+      car:queueLuaCommand(string.format("if pcScannerRoute then pcScannerRoute(-1, %q) end", tostring(n)))
+    elseif text then
+      car:queueLuaCommand(string.format("if pcScannerRoute then pcScannerRoute(%d, %q, %q) end", n, text, extra))
+    else
+      car:queueLuaCommand(string.format("if pcScannerRoute then pcScannerRoute(%d) end", n))
+    end
+  end
+end)())
+]==]
+
+-- What to do at a turn. The numbers must match the Flipper app.
+-- 1 to 3 are a slight, normal and sharp left, 4 to 6 the same to the right, 7 turn around, 8 a stop, 9 the end,
+-- 10 keep left and 13 keep right
+local LEFT, RIGHT, SLIGHT, SHARP, KEEP, AROUND, STOP, GOAL = 2, 5, -1, 1, 8, 7, 8, 9
+local route -- see readRoute
+local navHave, navHeard, navTries, navAsk, navTimer = 0, false, 0, 0, 0
+local navRest, navLogged = 0, false -- after a problem it tries again a bit later, and only says so once
+local navId, navSent, navAnchor, navAge = 0, 0, nil, 99
+local passed = {} -- stops on this trip that are behind us
+local travelled, arrived, renewed, lost = 0, 0, 0, 0
+
+local function readPoints(text)
+  local list = {}
+  for x, y in text:gmatch("(%-?[%d%.]+),(%-?[%d%.]+)") do
+    x, y = tonumber(x), tonumber(y)
+    local last = list[#list]
+    if not last or math.abs(last.x - x) + math.abs(last.y - y) > 0.3 then list[#list + 1] = {x = x, y = y} end
+  end
+  return list
+end
+
+-- The nearest place on the route: how far off it, how far along, and after which point. Going by the
+-- distance alone could jump ahead where a route crosses itself, so a place far from "at" has to be better.
+local function onRoute(r, px, py, at, last)
+  local best, off, along, after = 1e18, 1e9, 0, 1
+  for i = 1, math.min(last or #r.p, #r.p) - 1 do
+    local a, b = r.p[i], r.p[i + 1]
+    local dx, dy, len = b.x - a.x, b.y - a.y, r.s[i + 1] - r.s[i]
+    local t = math.max(0, math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / (len * len)))
+    local ex, ey = px - a.x - t * dx, py - a.y - t * dy
+    local d, s = math.sqrt(ex * ex + ey * ey), r.s[i] + t * len
+    local cost = d + (at and math.abs(s - at) * 0.02 or 0)
+    if cost < best then best, off, along, after = cost, d, s, i end
+  end
+  return off, along, after
+end
+
+local function pointAt(r, s)
+  local lo, hi = 1, #r.p - 1
+  while lo < hi do
+    local m = math.floor((lo + hi) / 2)
+    if r.s[m + 1] < s then lo = m + 1 else hi = m end
+  end
+  local a, b = r.p[lo], r.p[lo + 1]
+  local t = math.max(0, math.min(1, (s - r.s[lo]) / (r.s[lo + 1] - r.s[lo])))
+  return a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t
+end
+
+-- How far a direction is turned from another one in degrees. Left is above zero.
+local function between(ax, ay, bx, by)
+  return math.deg(math.atan2(ax * by - ay * bx, ax * bx + ay * by))
+end
+
+local function bend(r, from, to)
+  local ax, ay = pointAt(r, from - 18)
+  local bx, by = pointAt(r, from)
+  local cx, cy = pointAt(r, to)
+  local dx, dy = pointAt(r, to + 18)
+  return between(bx - ax, by - ay, dx - cx, dy - cy), bx - ax, by - ay
+end
+
+-- The road map's junctions, to tell a turn from a bend in the road
+local function nodeAt(p)
+  local x, y = math.floor(p.x), math.floor(p.y)
+  for i = x - 1, x + 1 do
+    for j = y - 1, y + 1 do
+      local n = town.near[i * 65536 + j]
+      if n and math.abs(town.places[n].x - p.x) < 0.6 and math.abs(town.places[n].y - p.y) < 0.6 then return n end
+    end
+  end
+end
+
+-- Which way to go at this junction, or nothing if you'd go that way by yourself
+local function advice(r, from, to, node)
+  local turn, ix, iy = bend(r, from, to)
+  local size, side = math.abs(turn), turn > 0 and LEFT or RIGHT
+  if size > 165 then return AROUND, turn end
+  if size >= 45 then return side + (size < 60 and SLIGHT or size > 125 and SHARP or 0), turn end
+  if not node then return nil, turn end
+  local other, off
+  local here = town.places[node]
+  for c in pairs(town.links[node]) do
+    local p = town.places[c]
+    local o = between(ix, iy, p.x - here.x, p.y - here.y)
+    local ex, ey = p.x - here.x, p.y - here.y
+    local part = math.min(0.9, 12 / math.max(1, math.sqrt(ex * ex + ey * ey)))
+    local aside = onRoute(r, here.x + ex * part, here.y + ey * part, from)
+    if aside > 1.2 and (town.sizes[c] or 2) * 2 >= (town.sizes[node] or 2) and (not off or math.abs(o) < math.abs(off)) then off, other = o, c end
+  end
+  if not other or math.abs(off) > 50 or math.abs(off) > size + 25 then return nil, turn end
+  if size >= 25 then return side + SLIGHT, turn end
+  return (off < turn and LEFT or RIGHT) + KEEP, turn
+end
+
+local function findTurns(r)
+  local spots = {}
+  for i = 2, #r.p - 1 do
+    local node = town and nodeAt(r.p[i])
+    if node then
+      local n = 0
+      for _ in pairs(town.links[node]) do n = n + 1 end
+      if n > 2 then spots[#spots + 1] = {r.s[i], node} end
+    elseif not town and math.abs(bend(r, r.s[i], r.s[i])) >= 45 then
+      spots[#spots + 1] = {r.s[i]}
+    end
+  end
+  local turns, i, total = {}, 1, r.s[#r.p]
+  while i <= #spots do
+    local from, node = spots[i][1], spots[i][2]
+    local kind, turn = advice(r, from, from, node)
+    -- A wide crossing is several junctions in a row, but it's one turn
+    while i < #spots and spots[i + 1][1] - from < 30 do
+      local kind2, turn2 = advice(r, spots[i + 1][1], spots[i + 1][1], spots[i + 1][2])
+      if kind and kind2 and turn * turn2 < 0 and math.abs(turn) > 45 and math.abs(turn2) > 45 then break end
+      i = i + 1
+      local both, all = advice(r, from, spots[i][1], nil)
+      if math.abs(all) >= 45 then kind, turn = both, all elseif not kind then kind, turn = kind2, turn2 end
+    end
+    if kind and total - from > 20 then turns[#turns + 1] = {from, kind} end
+    i = i + 1
+  end
+  for _, stop in ipairs(r.stops) do
+    local off, along = onRoute(r, stop.x, stop.y)
+    if off < 40 and total - along > 8 then turns[#turns + 1] = {along, STOP, stop} end
+  end
+  turns[#turns + 1] = {total, GOAL}
+  -- At the same spot, the stop comes first
+  for _, t in ipairs(turns) do t.at = t[1] - (t[3] and 15 or 0) end
+  table.sort(turns, function(a, b) return a.at < b.at end)
+  return turns
+end
+
+-- Measures a new route: distances from the start, and seconds left from each point
+local function measure(r)
+  r.s, r.t = {0}, {}
+  for i = 2, #r.p do
+    r.s[i] = r.s[i - 1] + math.sqrt((r.p[i].x - r.p[i - 1].x) ^ 2 + (r.p[i].y - r.p[i - 1].y) ^ 2)
+  end
+  r.t[#r.p] = 0
+  local after = town and nodeAt(r.p[#r.p])
+  for i = #r.p - 1, 1, -1 do
+    local here = town and nodeAt(r.p[i])
+    local link = here and after and mapmgr.mapData and (mapmgr.mapData.graph[here] or {})[after] or nil
+    if here and after and not link and mapmgr.mapData then link = (mapmgr.mapData.graph[after] or {})[here] end
+    local limit = type(link) == "table" and tonumber(link.speedLimit) or 0
+    if limit ~= limit or limit < 3 or limit > 60 then limit = 14 end
+    r.t[i] = r.t[i + 1] + (r.s[i + 1] - r.s[i]) / (limit * 0.85)
+    after = here
+  end
+  r.turns = findTurns(r)
+  r.town = town
+end
+
+local function navProblem(text)
+  route, navHave, navRest = nil, 0, 10
+  if not navLogged then log("W", "pcScannerDash", "no navigation: " .. tostring(text)) end
+  navLogged = true
+end
+
+-- The game's answer
+local function onAnswer(n, text, stops)
+  navHeard, navTries = true, 0
+  if n < 0 then
+    navProblem(text)
+    return
+  end
+  if not text then return end
+  navHave = n
+  local r = {p = readPoints(text), stops = {}, at = 0}
+  if #r.p < 2 then
+    -- The game takes the route away when you get there
+    if route and route.left < 80 and arrived <= 0 then arrived = 6 end
+    route, navAge = nil, 99
+    return
+  end
+  local goal, was = r.p[#r.p], route
+  local new = not was or math.abs(goal.x - was.goal.x) + math.abs(goal.y - was.goal.y) > 5
+  if new then travelled, passed, renewed, arrived = 0, {}, 0, 0 end
+  r.goal = goal
+  for _, stop in ipairs(readPoints(stops or "")) do
+    if not passed[math.floor(stop.x) .. " " .. math.floor(stop.y)] then r.stops[#r.stops + 1] = stop end
+  end
+  measure(r)
+  r.left = r.s[#r.p]
+  if not new then
+    -- Only a new way if it goes somewhere the old one didn't
+    for i = 2, math.min(#r.p, 40) do
+      if onRoute(was, r.p[i].x, r.p[i].y) > 25 then renewed = 3 break end
+    end
+  end
+  lost, navAge = 0, 99
+  if new or renewed > 0 then navId = navId % 99 + 1 end
+  route = r
+end
+
+-- The part of the route near the car, for the map
+local function sendRoute(px, py)
+  local ax, ay = math.floor(px + 0.5), math.floor(py + 0.5)
+  local r, pieces = route, {}
+  local from = math.max(0, r.at - 150)
+  local list = {{pointAt(r, from)}}
+  for i = 1, #r.p do
+    if r.s[i] > from + 0.5 then list[#list + 1] = {r.p[i].x, r.p[i].y} end
+  end
+  local keep = {}
+  local function thin(a, b)
+    local dx, dy = list[b][1] - list[a][1], list[b][2] - list[a][2]
+    local len, worst, at = math.sqrt(dx * dx + dy * dy), 2, nil
+    for i = a + 1, b - 1 do
+      local ex, ey = list[i][1] - list[a][1], list[i][2] - list[a][2]
+      local off = len > 0.1 and math.abs(ex * dy - ey * dx) / len or math.sqrt(ex * ex + ey * ey)
+      if off > worst then worst, at = off, i end
+    end
+    if at then thin(a, at) thin(at, b) else keep[#keep + 1] = b end
+  end
+  -- Up to where it leaves the square that fits in a message
+  local last = #list
+  for i = 2, #list do
+    local x1, y1, x2, y2 = list[i - 1][1] - ax, list[i - 1][2] - ay, list[i][1] - ax, list[i][2] - ay
+    if math.max(math.abs(x2), math.abs(y2)) > 511 then
+      local t = 1
+      for _, e in ipairs({{x1, x2}, {y1, y2}}) do
+        local edge = e[2] > 511 and 511 or e[2] < -511 and -511
+        if edge then t = math.min(t, (edge - e[1]) / (e[2] - e[1])) end
+      end
+      list[i] = {ax + x1 + (x2 - x1) * t, ay + y1 + (y2 - y1) * t}
+      last = i
+      break
+    end
+  end
+  keep[1] = 1
+  -- In steps, since a very long list could go too deep
+  for a = 1, last - 1, 100 do thin(a, math.min(last, a + 100)) end
+  for _, i in ipairs(keep) do
+    if #pieces == 108 then break end
+    pieces[#pieces + 1] = pair((list[i][1] - ax + 512) * 4) .. pair((list[i][2] - ay + 512) * 4)
+  end
+  local parts = math.ceil(#pieces / 36)
+  for part = 1, parts do
+    udp:sendto(string.format("PCSCANROUTE|%d|%d|%d|%d|%d|%s", navId, part, parts, ax, ay,
+      table.concat(pieces, "", (part - 1) * 36 + 1, math.min(part * 36, #pieces))), "127.0.0.1", 4444)
+  end
+end
+
+-- "PCSCANNAV|route|state|turn|meters|turn after it|meters in between|meters left|% done|seconds left|stops left"
+-- States: 0 no route, 1 on it, 2 off it, 3 the game just found a new way, 4 arrived
+local function sendNav(state, kind, near, kind2, gap, left, done, secs, stops)
+  udp:sendto(string.format("PCSCANNAV|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d", navId, state, kind or 0, near or 0, kind2 or 0,
+    gap or 0, left or 0, done or 0, secs or 0, stops or 0), "127.0.0.1", 4444)
+end
+
+local function guide(dt)
+  local r, p, way = route, obj:getPosition(), obj:getDirectionVector()
+  if town and not r.town then measure(r) end -- the road map was ready later than the route
+  local off, along, after = onRoute(r, p.x, p.y, r.at)
+  local total, speed = r.s[#r.p], obj:getGroundSpeed()
+  travelled = travelled + speed * dt
+  lost = off > 25 and lost + dt or 0
+  renewed = math.max(0, renewed - dt)
+  if off <= 25 then r.at = along end
+  r.left = total - r.at + (off > 25 and off or 0)
+  for _, t in ipairs(r.turns) do
+    if t[3] and off <= 25 and t[1] <= r.at + 12 then passed[math.floor(t[3].x) .. " " .. math.floor(t[3].y)] = true end
+  end
+  local first, second, stops = nil, nil, 0
+  for _, t in ipairs(r.turns) do
+    if t[1] > r.at + (t[2] == GOAL and -1e9 or t[3] and 12 or 4) then
+      if not first then first = t elseif not second then second = t end
+      if t[3] then stops = stops + 1 end
+    end
+  end
+  local kind, near = first[2], math.max(0, first[1] - r.at)
+  local kind2, gap = second and second[2], second and second[1] - first[1]
+  -- Facing the wrong way
+  local x1, y1 = pointAt(r, r.at)
+  local x2, y2 = pointAt(r, r.at + 15)
+  if off <= 25 and r.left > 40 and speed > 1.5 and (electrics.values.gearIndex or 1) >= 0
+    and math.abs(between(way.x, way.y, x2 - x1, y2 - y1)) > 140 then
+    kind, near, kind2, gap = AROUND, 0, nil, nil
+  end
+  local here = r.s[after]
+  local secs = r.t[after + 1] + (r.t[after] - r.t[after + 1]) * (1 - (r.at - here) / (r.s[after + 1] - here))
+  if off > 25 then secs = r.t[1] * r.left / total end
+  sendNav(lost > 0.5 and 2 or renewed > 0 and 3 or 1, kind, math.floor(near + 0.5), kind2, gap and math.floor(math.max(0, gap) + 0.5),
+    math.floor(r.left + 0.5), math.floor(100 * travelled / math.max(1, travelled + r.left)), math.floor(math.max(0, secs) + 0.5), stops)
+  navAge = navAge + dt
+  if not navAnchor or navAge > 5 or (p.x - navAnchor[1]) ^ 2 + (p.y - navAnchor[2]) ^ 2 > 10000 then
+    navAnchor, navAge = {p.x, p.y}, 0
+    sendRoute(p.x, p.y)
+  end
+end
+
+local function updateNav(dt)
+  navAsk, navTimer = navAsk + dt, navTimer + dt
+  if navAsk >= 0.2 then
+    -- Without an answer, the game doesn't know the question yet (or was reloaded)
+    navAsk = 0
+    if not navHeard then navTries = navTries + 1 end
+    local text = string.format("if rawget(_G, 'pcScannerNav') then pcScannerNav(%d, %d) end", obj:getId(), navHave)
+    if navTries == 3 or navTries > 3 and navTries % 40 == 0 then text = asker .. text end
+    navHeard = false
+    obj:queueGameEngineLua(text)
+  end
+  if navTimer < 0.1 then return end
+  local gone = navTimer
+  navTimer = 0
+  if route then
+    guide(gone)
+  elseif arrived > 0 then
+    arrived = arrived - gone
+    sendNav(4, GOAL, 0, 0, 0, 0, 100)
+  else
+    navSent = navSent + gone
+    if navSent > 1 then navSent = 0 sendNav(0) end
   end
 end
 
@@ -392,6 +792,11 @@ local function step(dt)
       log("W", "pcScannerDash", "no mini map: " .. tostring(problem))
     end
   end
+  navRest = navRest - real
+  if navRest <= 0 then
+    local ok, problem = pcall(updateNav, real)
+    if not ok then navProblem(problem) end
+  end
   limitTimer = limitTimer + real
   if limitTimer > 0.4 and not limitFailed then
     limitTimer = 0
@@ -431,6 +836,10 @@ end
 local function onExtensionLoaded()
   udp = socket.udp()
   damageTracker.registerDamageUpdateCallback(onDamage)
+  rawset(_G, "pcScannerRoute", function(...)
+    local ok, problem = pcall(onAnswer, ...)
+    if not ok then onAnswer(-1, problem) end
+  end)
 end
 
 local function onExtensionUnloaded()

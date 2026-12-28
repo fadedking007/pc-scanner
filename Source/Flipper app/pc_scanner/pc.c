@@ -138,6 +138,7 @@ bool pc_parse(Pc* p, char* line) {
             if(p->drive.state == DriveClosed) {
                 p->driving = false;
                 p->drive.count = 0;
+                memset(&p->drive.nav, 0, sizeof(p->drive.nav));
                 p->drive.extra = false;
                 p->drive.lamps = p->drive.codes = p->drive.redline = 0;
                 if(p->page == PAGE_DRIVE)
@@ -157,6 +158,12 @@ bool pc_parse(Pc* p, char* line) {
         }
         return false;
     }
+    case 'n':
+        nav_line(p, s);
+        return false;
+    case 'r':
+        route_line(p, s);
+        return false;
     case 'J':
         limit_line(p, s);
         return false;
@@ -236,8 +243,8 @@ bool pc_parse(Pc* p, char* line) {
     return true;
 }
 
-static const uint8_t set_default[SetCount] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 3, 3, 3, 3, 1, 1, 0, 1, 2, 1, 1, 1, 0, 1, 1, 1};
-static const uint8_t set_choices[SetCount] = {3, 2, 3, 3, 2, 2, 2, 2, 2, 6, 6, 5, 5, 2, 2, 3, 2, 4, 2, 3, 2, 2, 2, SAVERS + 1, 4};
+static const uint8_t set_default[SetCount] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 3, 3, 3, 3, 1, 1, 0, 1, 2, 1, 1, 1, 0, 1, 1, 1, 1, 1};
+static const uint8_t set_choices[SetCount] = {3, 2, 3, 3, 2, 2, 2, 2, 2, 6, 6, 5, 5, 2, 2, 3, 2, 4, 2, 3, 2, 2, 2, SAVERS + 1, 4, 3, 2};
 
 void pc_defaults(Pc* p) {
     memcpy(p->set, set_default, sizeof(p->set));
@@ -259,7 +266,7 @@ static void warn_reset(Pc* p) {
 static const uint8_t folder_rows[FOLDERS][12] = {
     {SetLight, SetDark, SetFlip, SetBoot, SetSaver, SetSaverAfter, SetShow, SetNone},
     {SetTemps, SetReturn, SetGame, SetNone},
-    {SetSpeed, SetLimit, SetShift, SetShake, SetCrash, SetPlace, SetNone},
+    {SetSpeed, SetLimit, SetTurns, SetRoute, SetShift, SetShake, SetCrash, SetPlace, SetNone},
     {SetLow, SetWarn, SetBuzz, SetFlash, SetMessage, SetRed, SetCpuTemp, SetGpuTemp, SetCpuUse, SetGpuUse, SetTest, SetNone},
 };
 

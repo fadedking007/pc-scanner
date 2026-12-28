@@ -13,7 +13,7 @@ sensors={gx=0,gy=0,gz=-9.81,gx2=0,gy2=0,gz2=-9.81}
 settings={getValue=function() return "imperial" end}
 objectId=1234; v={data={information={name="Ibishu Covet|X"}}}
 wheels={wheelCount=4,wheels={}}; for i=0,3 do wheels.wheels[i]={contactMaterialID1=4,contactMaterialID2=-1} end
-obj={getRealdt=function() return nowdt end,getGroundSpeed=function() return 20 end,getGravity=function() return -9.81 end,getPosition=function() return pos end,getDirectionVector=function() return dir end}
+obj={getId=function() return 7 end,queueGameEngineLua=function() end,getRealdt=function() return nowdt end,getGroundSpeed=function() return 20 end,getGravity=function() return -9.81 end,getPosition=function() return pos end,getDirectionVector=function() return dir end}
 pos={x=0,y=0,z=0}; dir={x=0,y=1,z=0}; mapmgr={findBestRoad=function(p,d) return ra,rb,rd end,requestMap=function() asked=(asked or 0)+1 end}
 playerInfo={firstPlayerSeated=true}; logs={}; log=function(a,b,c) logs[#logs+1]=c end
 ''')

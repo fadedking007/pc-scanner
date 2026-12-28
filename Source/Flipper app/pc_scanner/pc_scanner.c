@@ -31,7 +31,7 @@
 #define OLD_FILE APP_DATA_PATH("previous.fap")
 #define SETTINGS_PATH APP_DATA_PATH("settings.bin")
 #define SETTINGS_MAGIC 0x5C
-#define SETTINGS_VERSION 9
+#define SETTINGS_VERSION 10
 #define SETTINGS_V1_SIZE 13 // before the start-up screen was added
 #define SETTINGS_V2_SIZE 14 // before game mode was added
 #define SETTINGS_V3_SIZE 17 // before codes could be cleared
@@ -40,6 +40,7 @@
 #define SETTINGS_V6_SIZE 20 // before the crash shake
 #define SETTINGS_V7_SIZE 21 // before the coordinates
 #define SETTINGS_V8_SIZE 23 // before the screen saver
+#define SETTINGS_V9_SIZE 25 // before the navigation
 #define CLEARED_PATH APP_DATA_PATH("cleared.bin")
 
 static const NotificationMessage message_dim_on = {
@@ -353,6 +354,7 @@ int32_t pc_scanner_app(void* arg) {
     memcpy(saved, app->pc.set, sizeof(saved));
     if((saved_struct_load(
             SETTINGS_PATH, saved, sizeof(saved), SETTINGS_MAGIC, SETTINGS_VERSION) ||
+        saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V9_SIZE, SETTINGS_MAGIC, 9) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V8_SIZE, SETTINGS_MAGIC, 8) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V7_SIZE, SETTINGS_MAGIC, 7) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V6_SIZE, SETTINGS_MAGIC, 6) ||
@@ -546,8 +548,8 @@ int32_t pc_scanner_app(void* arg) {
         bool buzz = pulse && p->set[SetBuzz];
         if(pulse) buzzes++;
         bool red = (warning && p->set[SetRed]) || (p->live && drive_flash(p));
-        bool ping = (p->game.ping && p->live) || p->low_ping;
-        if(ping) p->game.ping = p->low_ping = false;
+        bool ping = (p->game.ping && p->live) || p->low_ping || (p->drive.nav.ping && p->live);
+        if(ping) p->game.ping = p->low_ping = p->drive.nav.ping = false;
         uint8_t want_light = saver_dark(p) ? 3 : p->set[SetLight];
         // Either "nothing to do" or a request like "DO,2,1234*5C"
         char reply[64];

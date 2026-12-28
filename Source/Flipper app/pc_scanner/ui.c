@@ -549,6 +549,7 @@ static const char* set_value(const Pc* p, int s, char* t, size_t n) {
     if(s == SetReturn) return back[v];
     if(s == SetSaver) return savers[v];
     if(s == SetSaverAfter) return after[v];
+    if(s == SetTurns) return v == TURNS_BUZZ ? "On + buzz" : v ? "On" : "Off";
     if(s == SetShake) return v == SHAKE_FAST ? "Fast" : v == SHAKE_SLOW ? "Slow" : "Off";
     if(s < SetCpuTemp || s >= SetBoot) return v ? "On" : "Off";
     int limit = pc_limit(p, s - SetCpuTemp);
@@ -567,7 +568,7 @@ static void page_settings(Canvas* c, const Pc* p) {
     // By setting, in the order of the list in pc.h
     static const char* const names[SetRows] = {
         "Backlight", "Dark screen", "Temps in", "Auto-flip", "Warnings", "- Buzz", "- Flash", "- Message",
-        "- Red light", "- CPU temp", "- GPU temp", "- CPU use", "- GPU use", "Boot screen", "Game mode", "Speed in", "Shift light", "Codes return", "Low battery", "Tach shake", "Crash shake", "Coordinates", "Speed limit", "Screen saver", "Starts after", "Test warning", "Show it now"};
+        "- Red light", "- CPU temp", "- GPU temp", "- CPU use", "- GPU use", "Boot screen", "Game mode", "Speed in", "Shift light", "Codes return", "Low battery", "Tach shake", "Crash shake", "Coordinates", "Speed limit", "Screen saver", "Starts after", "Turn alerts", "Route opens map", "Test warning", "Show it now"};
     static const char* const folders[FOLDERS] = {"Screen", "PC and games", "BeamNG", "Warnings"};
     static const char* const titles[FOLDERS + 1] = {"SETTINGS", "SCREEN", "PC", "BEAMNG", "WARNINGS"};
     char t[40];

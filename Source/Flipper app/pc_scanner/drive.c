@@ -594,7 +594,7 @@ static void view_race(Canvas* c, const Pc* p) {
     snprintf(s, sizeof(s), "%ld", (long)d->v[DRpm]);
     right(c, 128 + ox, 39 + oy, s);
     right(c, 128 + ox, 48 + oy, "rpm");
-    lamps(c, p, 8, 55 + oy);
+    if(drive_flash(p) || !nav_hint(c, p, metric(p), 8 + ox, 53 + oy, 58)) lamps(c, p, 8, 55 + oy);
     if(!drive_flash(p)) limit_draw(c, p, ox + (p->battery == NONE ? 122 : 103), 53 + oy, true);
     if(drive_flash(p)) { // over the little lights, but only for a moment
         shift_box(c, 0, 53 + oy, 128, 11);
@@ -641,7 +641,8 @@ static void view_dial(Canvas* c, const Pc* p) {
     canvas_draw_disc(c, cx, cy, 3);
     mid(c, cx, 63 + oy, "x1000");
     big_speed(c, p, 127 + ox, 1 + oy, 13, 24, 4);
-    if(!drive_shift(p)) mid(c, 103 + ox, 36 + oy, metric(p) ? "km/h" : "mph");
+    if(!drive_shift(p) && !nav_hint(c, p, metric(p), 78 + ox, 26 + oy, 50 - ox))
+        mid(c, 103 + ox, 36 + oy, metric(p) ? "km/h" : "mph");
     gear_box(c, p, 91 + ox, 38 + oy, 23, 26);
     limit_draw(c, p, 90 + ox, 40 + oy, true);
     if(drive_flash(p)) shift_box(c, 80 + ox, 26 + oy, 48, 11);
@@ -925,6 +926,7 @@ static void view_map(Canvas* c, const Pc* p) {
     canvas_set_font(c, FontPrimary);
     canvas_draw_str(c, ox + 1, 62 + oy, s);
     limit_draw(c, p, ox + all + 5, 52 + oy, false);
+    nav_draw(c, p, metric(p), ox, oy);
     canvas_set_font(c, FontSecondary);
     link_draw(c, p, 120 + ox, 1 + oy);
     battery_draw(c, p, 118 + ox, 9 + oy);
@@ -933,13 +935,15 @@ static void view_map(Canvas* c, const Pc* p) {
         snprintf(x, sizeof(x), "X %ld", (long)p->drive.map.x / 4);
         snprintf(y, sizeof(y), "Y %ld", (long)p->drive.map.y / 4);
         int a = canvas_string_width(c, x), b = canvas_string_width(c, y), left = 126 + ox - (a > b ? a : b);
+        // Above what's left of the trip
+        if(nav_state(p) && nav_state(p) != NavArrived) oy -= 24;
         canvas_set_color(c, ColorWhite);
         canvas_draw_box(c, left - 2, 44 + oy, 130 + ox - left, 20);
         canvas_set_color(c, ColorBlack);
         canvas_draw_str(c, left, 53 + oy, x);
         canvas_draw_str(c, left, 62 + oy, y);
     }
-    if(drive_flash(p)) shift_box(c, 44 + ox, oy, 40, 11);
+    if(drive_flash(p)) shift_box(c, 44 + ox, (nav_state(p) ? 53 : 0) + drive_heave(p, true), 40, 11);
 }
 
 void drive_draw(Canvas* c, const Pc* p) {
@@ -958,6 +962,7 @@ void drive_draw(Canvas* c, const Pc* p) {
                 battery_draw(c, p, 117, 9);
             }
             canvas_set_color(c, ColorBlack);
+            if(!drive_shift(p)) nav_hint(c, p, metric(p), p->battery == NONE ? 66 : 50, 0, 51);
             shift_title(c, p);
         } else {
             int ox = drive_heave(p, false), oy = drive_heave(p, true);
