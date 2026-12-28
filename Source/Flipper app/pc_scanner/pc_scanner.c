@@ -424,7 +424,7 @@ int32_t pc_scanner_app(void* arg) {
         InputEvent e;
         bool watched = last_ask && furi_get_tick() - last_ask < 2000;
         uint32_t wait = app->pc.update.state == UpdateReceiving ? 20 :
-                        (drive_pull(&app->pc) || drive_jolting(&app->pc)) ? 10 :
+                        (drive_pull(&app->pc) || drive_jolting(&app->pc) || drive_shift(&app->pc)) ? 10 :
                         app->pc.drive.state == DriveOn          ? 15 :
                         watched                                 ? 8 :
                                                                   FRAME_MS;
@@ -449,7 +449,8 @@ int32_t pc_scanner_app(void* arg) {
         if(weigh) pc_battery(p, percent, plugged);
         if(step) p->now = furi_hal_rtc_get_timestamp();
         if(got_key) running = handle_key(p, &e);
-        p->drive.clock = now;
+        bool was_lit = drive_flash(p);
+        drive_tick(p, now);
         uint32_t valid = p->valid, drives = p->drive.count;
         bool usb_reading = take_lines(&app->usb, p);
         // Drive readings come too fast to answer each one
@@ -475,6 +476,7 @@ int32_t pc_scanner_app(void* arg) {
         // About 45 times a second. Any faster and the screen only smears it.
         bool shook = now - last_shake >= 20 && p->page == PAGE_DRIVE && p->drive.view < 2 &&
                      (drive_jolting(p) || (p->set[SetShake] == SHAKE_FAST && drive_pull(p)));
+        bool blinked = drive_flash(p) != was_lit && p->page == PAGE_DRIVE;
         if(shook) {
             last_shake = now;
             p->drive.shakes++;
@@ -534,7 +536,7 @@ int32_t pc_scanner_app(void* arg) {
         bool pulse = warning && buzzes < 3 && age >= buzzes * 12u;
         bool buzz = pulse && p->set[SetBuzz];
         if(pulse) buzzes++;
-        bool red = (warning && p->set[SetRed]) || (p->live && drive_shift(p));
+        bool red = (warning && p->set[SetRed]) || (p->live && drive_flash(p));
         bool ping = (p->game.ping && p->live) || p->low_ping;
         if(ping) p->game.ping = p->low_ping = false;
         uint8_t want_light = p->set[SetLight];
@@ -605,7 +607,7 @@ int32_t pc_scanner_app(void* arg) {
         if(red != was_red)
             notification_message(notify, red ? &sequence_set_only_red_255 : &sequence_reset_red);
         was_red = red;
-        if(step || got_key || pressed || drove || shook) view_port_update(vp);
+        if(step || got_key || pressed || drove || shook || blinked) view_port_update(vp);
     }
 
     notification_message(notify, &sequence_reset_red);

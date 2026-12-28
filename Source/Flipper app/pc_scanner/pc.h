@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "4.2"
+#define APP_VERSION "4.3"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -179,6 +179,7 @@ typedef struct {
     int16_t left[G_POINTS], ahead[G_POINTS]; // the last few seconds, oldest first
     uint8_t points;
     int32_t g_up, g_max, g_hit;
+    uint32_t flash; // how far into a beat the shift light is, 60000 is a whole one
     uint32_t clock, jolt_ms; // now, and when the last crash was
     uint8_t jolt; // how far it moves the dashboard, 0 for not at all
     uint32_t shakes; // moves the shake on, faster than the game sends anything
@@ -333,6 +334,12 @@ bool drive_shift(const Pc* p);
 #define SHAKE_SLOW 2
 // How hard the car is pulling: 0 (not much) to 3 (very)
 int drive_pull(const Pc* p);
+// Beats a minute for the shift light: 300 where it comes on, 600 at the limiter
+int drive_bpm(const Pc* p);
+// True while the shift light is lit. It flashes, so that's half the time that drive_shift is true.
+bool drive_flash(const Pc* p);
+// Tells the dashboard what time it is, in ms
+void drive_tick(Pc* p, uint32_t now);
 void force_line(Pc* p, const char* s);
 // True for a second after a crash
 bool drive_jolting(const Pc* p);

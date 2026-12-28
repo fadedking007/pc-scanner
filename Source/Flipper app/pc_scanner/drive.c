@@ -373,6 +373,30 @@ static int32_t dial_top(const Drive* d) {
     return top < 6000 ? 6000 : top;
 }
 
+int drive_bpm(const Pc* p) {
+    const Drive* d = &p->drive;
+    int32_t from = red_from(d), end = d->redline ? d->redline : d->revs;
+    if(d->v[DRpm] <= from || end <= from) return 300;
+    int32_t bpm = 300 + (d->v[DRpm] - from) * 300 / (end - from);
+    // Ten flashes a second is about as fast as this screen can show
+    return bpm > 600 ? 600 : bpm;
+}
+
+bool drive_flash(const Pc* p) {
+    return drive_shift(p) && p->drive.flash % 60000 < 30000;
+}
+
+void drive_tick(Pc* p, uint32_t now) {
+    Drive* d = &p->drive;
+    uint32_t gap = now - d->clock;
+    d->clock = now;
+    // It always starts lit. Adding up the beats keeps it even while the speed changes.
+    if(!drive_shift(p) || gap > 1000)
+        d->flash = 0;
+    else
+        d->flash = (d->flash + gap * drive_bpm(p)) % 60000;
+}
+
 static void big_speed(Canvas* c, const Pc* p, int right_x, int y, int w, int h, int t) {
     char s[12];
     snprintf(s, sizeof(s), "%ld", (long)shown(p, p->drive.v[DSpeed]));
@@ -391,7 +415,7 @@ static void shift_box(Canvas* c, int x, int y, int w, int h) {
 }
 
 static void gear_box(Canvas* c, const Pc* p, int x, int y, int w, int h) {
-    if(drive_shift(p)) {
+    if(drive_flash(p)) {
         canvas_draw_rbox(c, x, y, w, h, 3);
         canvas_set_color(c, ColorWhite);
     } else
@@ -516,7 +540,7 @@ static void view_race(Canvas* c, const Pc* p) {
     right(c, 128 + ox, 39 + oy, s);
     right(c, 128 + ox, 48 + oy, "rpm");
     lamps(c, p, 8, 55 + oy);
-    if(drive_shift(p)) { // over the little lights, but only for a moment
+    if(drive_flash(p)) { // over the little lights, but only for a moment
         shift_box(c, 0, 53 + oy, 128, 11);
         return;
     }
@@ -563,7 +587,7 @@ static void view_dial(Canvas* c, const Pc* p) {
     big_speed(c, p, 127 + ox, 1 + oy, 13, 24, 4);
     if(!drive_shift(p)) mid(c, 103 + ox, 36 + oy, metric(p) ? "km/h" : "mph");
     gear_box(c, p, 91 + ox, 38 + oy, 23, 26);
-    if(drive_shift(p)) shift_box(c, 80 + ox, 26 + oy, 48, 11);
+    if(drive_flash(p)) shift_box(c, 80 + ox, 26 + oy, 48, 11);
 }
 
 static void bar(Canvas* c, int y, const char* name, int32_t v) {
@@ -574,7 +598,7 @@ static void bar(Canvas* c, int y, const char* name, int32_t v) {
 
 // The same light for the views with a title bar
 static void shift_title(Canvas* c, const Pc* p) {
-    if(!drive_shift(p)) return;
+    if(!drive_flash(p)) return;
     canvas_set_color(c, ColorWhite);
     canvas_draw_box(c, 84, 1, 43, 9);
     canvas_set_color(c, ColorBlack);
