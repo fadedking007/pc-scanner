@@ -544,6 +544,7 @@ static const char* set_value(const Pc* p, int s, char* t, size_t n) {
     if(s == SetFlip) return flip[v];
     if(s == SetSpeed) return speeds[v];
     if(s == SetReturn) return back[v];
+    if(s == SetShake) return v == SHAKE_FAST ? "Fast" : v == SHAKE_SLOW ? "Slow" : "Off";
     if(s < SetCpuTemp || s >= SetBoot) return v ? "On" : "Off";
     int limit = pc_limit(p, s - SetCpuTemp);
     if(!limit) return "Off";

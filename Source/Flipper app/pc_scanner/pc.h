@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "3.9"
+#define APP_VERSION "4.0"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -89,7 +89,7 @@ typedef enum {
     SetShift,
     SetReturn, // how long a cleared code stays away
     SetLow, // warn when the Flipper's own battery is low
-    SetShake, // shake the tachometer under hard acceleration
+    SetShake, // shake the tachometer under hard acceleration, see SHAKE_FAST
     SetCount,
     SetTest = SetCount, // a button at the end of the list, not a setting
     SetRows,
@@ -318,6 +318,9 @@ float pc_sine(float a);
 void drive_reset(Drive* d);
 bool drive_line(Pc* p, const char* s);
 bool drive_shift(const Pc* p);
+// Fast is 1, because that's what "On" was before there were two
+#define SHAKE_FAST 1
+#define SHAKE_SLOW 2
 // How hard the car is pulling: 0 (not much) to 3 (very)
 int drive_pull(const Pc* p);
 // A USB or Bluetooth symbol, 7 dots wide and 9 high

@@ -470,7 +470,7 @@ int32_t pc_scanner_app(void* arg) {
         bool drove = p->drive.count != drives;
         if(drove) last_drive = now;
         // About 45 times a second. Any faster and the screen only smears it.
-        bool shook = now - last_shake >= 20 && p->page == PAGE_DRIVE && p->drive.view < 2 && drive_pull(p);
+        bool shook = now - last_shake >= 20 && p->set[SetShake] == SHAKE_FAST && p->page == PAGE_DRIVE && p->drive.view < 2 && drive_pull(p);
         if(shook) {
             last_shake = now;
             p->drive.shakes++;
