@@ -1,0 +1,78 @@
+// Takes in a new version of this app from the PC, a piece at a time.
+#include "pc.h"
+#include <stdlib.h>
+#include <string.h>
+
+static int digit64(char c) {
+    if(c >= 'A' && c <= 'Z') return c - 'A';
+    if(c >= 'a' && c <= 'z') return c - 'a' + 26;
+    if(c >= '0' && c <= '9') return c - '0' + 52;
+    return c == '+' ? 62 : c == '/' ? 63 : -1;
+}
+
+static int digit16(char c) {
+    return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+}
+
+// Returns how many bytes came out, or -1 if the text is wrong or doesn't fit
+int update_decode(const char* s, uint8_t* out, int max) {
+    int n = 0, bits = 0, pad = 0;
+    uint32_t v = 0;
+    size_t len = strlen(s);
+    if(!len || len % 4) return -1;
+    for(; *s; s++) {
+        if(*s == '=') {
+            if(++pad > 2) return -1;
+            continue;
+        }
+        int d = digit64(*s);
+        if(d < 0 || pad) return -1;
+        v = v << 6 | d;
+        bits += 6;
+        if(bits >= 8) {
+            bits -= 8;
+            if(n == max) return -1;
+            out[n++] = v >> bits & 255;
+        }
+    }
+    return n;
+}
+
+// "W,size,md5" starts, "F,position,data" is a piece, "E,1" ends
+void update_line(Pc* p, char kind, const char* s) {
+    Update* u = &p->update;
+    if(kind == 'W') {
+        char* end;
+        unsigned long size = strtoul(s, &end, 10);
+        if(u->state == UpdateReceiving) update_io_cancel(p->io);
+        u->state = UpdateOff;
+        if(size < 1024 || size > 300000 || *end != ',' || strlen(++end) != 32) return;
+        for(int i = 0; i < 16; i++) {
+            int a = digit16(end[i * 2]), b = digit16(end[i * 2 + 1]);
+            if(a < 0 || b < 0) return;
+            u->md5[i] = a * 16 + b;
+        }
+        if(!update_io_begin(p->io)) return;
+        u->size = size;
+        u->got = 0;
+        u->state = UpdateReceiving;
+        p->job = JobIdle;
+    } else if(kind == 'F' && u->state == UpdateReceiving) {
+        char* end;
+        uint8_t data[150];
+        unsigned long at = strtoul(s, &end, 10);
+        // Pieces that were sent twice or arrive too early are skipped. The PC looks at how far
+        // this got, and sends again from there.
+        if(*end != ',' || at != u->got) return;
+        int n = update_decode(end + 1, data, sizeof(data));
+        if(n <= 0 || u->got + n > u->size) return;
+        if(!update_io_write(p->io, data, n)) {
+            update_io_cancel(p->io);
+            u->state = UpdateFailed;
+            return;
+        }
+        u->got += n;
+    } else if(kind == 'E' && u->state == UpdateReceiving && u->got == u->size) {
+        u->state = UpdateChecking;
+    }
+}

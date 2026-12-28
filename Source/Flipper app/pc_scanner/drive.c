@@ -1,0 +1,613 @@
+// The BeamNG dashboard. The numbers come from the game's OutGauge feature, through the PC program.
+#include "pc.h"
+#include <stdio.h>
+#include <string.h>
+
+// Lights in the game's dashboard, one bit each
+#define LIGHT_SHIFT 0x001
+#define LIGHT_BEAM 0x002
+#define LIGHT_BRAKE 0x004
+#define LIGHT_TC 0x010
+#define LIGHT_LEFT 0x020
+#define LIGHT_RIGHT 0x040
+#define LIGHT_OIL 0x100
+#define LIGHT_BATTERY 0x200
+#define LIGHT_ABS 0x400
+// More lights, from the mod
+#define LAMP_ENGINE 1
+#define LAMP_FUEL 2
+#define LAMP_TIRE 4
+
+#define MPH60 2682 // cm a second
+#define KMH100 2778
+#define QUARTER 40234 // cm
+
+void drive_reset(Drive* d) {
+    d->top = d->revs = 0;
+    d->run = RunNone;
+    d->sprint = d->sprint_best = d->quarter = d->quarter_best = 0;
+    d->steady = 0;
+}
+
+static bool metric(const Pc* p) {
+    // OutGauge always says km/h, whatever the game is set to, so only the mod's answer counts
+    return p->set[SetSpeed] == 2 || (p->set[SetSpeed] == 0 && p->drive.metric);
+}
+
+// cm a second to mph or km/h
+static int32_t shown(const Pc* p, int32_t cms) {
+    return metric(p) ? (cms * 36 + 500) / 1000 : (cms * 22369 / 1000 + 500) / 1000;
+}
+
+// Times a run from standing still: 0-60 mph (or 0-100 km/h) and the quarter mile
+static void time_run(Pc* p, int32_t was_speed, uint32_t was_ms) {
+    Drive* d = &p->drive;
+    int32_t speed = d->v[DSpeed];
+    uint32_t now = d->v[DTime], gap = now - was_ms;
+    if(gap > 1000) { // paused, or the clock started again
+        d->run = RunNone;
+        return;
+    }
+    if(speed < 30) {
+        d->run = RunReady;
+        return;
+    }
+    if(d->run == RunNone) return;
+    if(d->run == RunReady) {
+        if(d->v[DGear] == 0) { // reversing doesn't count
+            d->run = RunNone;
+            return;
+        }
+        d->run = RunGoing;
+        d->start = was_ms;
+        d->far = 0;
+        d->sprint = d->quarter = 0;
+        d->run_km = metric(p);
+    }
+    int32_t goal = d->run_km ? KMH100 : MPH60;
+    if(!d->sprint && speed >= goal && speed > was_speed) {
+        // Works out the moment in between two readings
+        d->sprint = was_ms + gap * (goal > was_speed ? goal - was_speed : 0) / (speed - was_speed) - d->start;
+        if(!d->sprint) d->sprint = 1;
+        if(!d->sprint_best || d->sprint < d->sprint_best) d->sprint_best = d->sprint;
+    }
+    // speed is in cm a second and gap in ms, so this counts in 1/2000 cm
+    d->far += (uint64_t)(was_speed + speed) * gap;
+    if(!d->quarter && d->far >= (uint64_t)QUARTER * 2000) {
+        d->quarter = now - d->start;
+        if(!d->quarter_best || d->quarter < d->quarter_best) d->quarter_best = d->quarter;
+    }
+}
+
+bool drive_line(Pc* p, const char* s) {
+    Drive* d = &p->drive;
+    int32_t v[DCount];
+    for(int i = 0; i < DCount; i++) {
+        if(!pc_read_int(&s, &v[i]) || *s != (i == DCount - 1 ? 0 : ',')) return false;
+        s++;
+    }
+    static const struct {
+        int32_t lo, hi;
+    } range[DCount] = {
+        {0, 99999999}, {0, 65535}, {0, 30}, {0, 99999}, {0, 30000}, {-200, 999}, {-99, 999},
+        {0, 100}, {-99, 999}, {0, 65535}, {0, 100}, {0, 100}, {0, 100}};
+    for(int i = 0; i < DCount; i++) {
+        if(v[i] < range[i].lo) v[i] = range[i].lo;
+        if(v[i] > range[i].hi) v[i] = range[i].hi;
+    }
+    int32_t was_speed = d->v[DSpeed];
+    uint32_t was_ms = d->v[DTime];
+    bool first = !d->count;
+    memcpy(d->v, v, sizeof(v));
+    d->count++;
+    d->state = DriveOn;
+    if(!first) time_run(p, was_speed, was_ms);
+    if(v[DSpeed] > d->top) d->top = v[DSpeed];
+    // The game doesn't say where the red line is, so it's learned from the highest revs so far
+    if(v[DRpm] > d->revs + 20) {
+        d->revs = v[DRpm];
+        d->steady = 0;
+    } else if(d->steady < 255)
+        d->steady++;
+    return true;
+}
+
+bool drive_shift(const Pc* p) {
+    const Drive* d = &p->drive;
+    if(d->state != DriveOn || !p->set[SetShift]) return false;
+    if(d->v[DLights] & LIGHT_SHIFT) return true;
+    if(d->redline) return d->v[DRpm] * 100 >= d->redline * 92;
+    return d->revs > 3000 && d->steady > 50 && d->v[DRpm] * 100 >= d->revs * 95;
+}
+
+// "I,lamps,codes,metric,redline,car" from the mod
+void extra_line(Pc* p, const char* s) {
+    Drive* d = &p->drive;
+    int32_t v[4];
+    for(int i = 0; i < 4; i++) {
+        if(!pc_read_int(&s, &v[i]) || v[i] < 0 || *s != ',') return;
+        s++;
+    }
+    d->lamps = v[0];
+    d->codes = v[1];
+    d->metric = v[2];
+    d->redline = v[3] < 1000 || v[3] > 25000 ? 0 : v[3];
+    d->extra = true;
+    char car[sizeof(d->car)];
+    pc_copy(car, s, sizeof(car));
+    if(strcmp(car, d->car) != 0) { // another car has another red line
+        memcpy(d->car, car, sizeof(car));
+        d->revs = 0;
+        d->steady = 0;
+        d->run = RunNone;
+        d->sprint = d->quarter = 0;
+    }
+}
+
+// "T,number,seconds,meters,top,resets,crashes,jump ms,cars,record" sums up the whole session, and
+// "K,number,place,seconds,meters,top,resets,name" is one of the cars
+void trip_line(Pc* p, char kind, const char* s) {
+    Trip* t = &p->trip;
+    int32_t v[9];
+    int want = kind == 'T' ? 9 : 6;
+    for(int i = 0; i < want; i++) {
+        if(!pc_read_int(&s, &v[i]) || v[i] < 0 || *s != (kind == 'T' && i == want - 1 ? 0 : ',')) return;
+        s++;
+    }
+    if(kind == 'T') {
+        if(v[0] != t->id) t->listed = 0;
+        t->id = v[0];
+        t->secs = v[1];
+        t->meters = v[2];
+        t->top = v[3] > 99999 ? 99999 : v[3];
+        t->resets = v[4];
+        t->crashes = v[5];
+        t->jump = v[6];
+        t->cars = v[7];
+        t->record = v[8];
+        return;
+    }
+    if(v[0] != t->id || v[1] >= TRIP_CARS) return;
+    TripCar* c = &t->car[v[1]];
+    c->secs = v[2];
+    c->meters = v[3];
+    c->top = v[4] > 99999 ? 99999 : v[4];
+    c->resets = v[5];
+    pc_copy(c->name, s, sizeof(c->name));
+    if(v[1] + 1 > t->listed) t->listed = v[1] + 1;
+}
+
+// The drive, then two cars at a time, then the PC. Other games only have the PC part.
+uint8_t recap_sheets(const Pc* p) {
+    if(!p->trip.id || p->trip.id != p->game.id) return 1;
+    return 2 + (p->trip.listed + 1) / 2;
+}
+
+// ---------- drawing ----------
+
+static void right(Canvas* c, int x, int y, const char* s) {
+    canvas_draw_str_aligned(c, x, y, AlignRight, AlignBottom, s);
+}
+
+static void mid(Canvas* c, int x, int y, const char* s) {
+    canvas_draw_str_aligned(c, x, y, AlignCenter, AlignBottom, s);
+}
+
+// Big blocky letters: 0-9, R, N and -
+static void big(Canvas* c, int x, int y, int w, int h, int t, char ch) {
+    static const uint8_t bars[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
+    uint8_t on = ch >= '0' && ch <= '9' ? bars[ch - '0'] : ch == 'R' ? 0x73 : ch == 'N' ? 0x36 : 0x40;
+    int half = (h - t) / 2;
+    if(on & 0x01) canvas_draw_box(c, x, y, w, t);
+    if(on & 0x02) canvas_draw_box(c, x + w - t, y, t, half + t);
+    if(on & 0x04) canvas_draw_box(c, x + w - t, y + half, t, h - half);
+    if(on & 0x08) canvas_draw_box(c, x, y + h - t, w, t);
+    if(on & 0x10) canvas_draw_box(c, x, y + half, t, h - half);
+    if(on & 0x20) canvas_draw_box(c, x, y, t, half + t);
+    if(on & 0x40) canvas_draw_box(c, x, y + half, w, t);
+    for(int i = 0; i < t; i++) { // the slanted parts
+        if(ch == 'R') canvas_draw_line(c, x + i + t, y + half + t, x + w - t + i, y + h - 1);
+        if(ch == 'N') canvas_draw_line(c, x + i, y, x + w - t + i, y + h - 1);
+    }
+}
+
+static char gear_name(int32_t gear) {
+    return gear == 0 ? 'R' : gear == 1 ? 'N' : gear < 11 ? '0' + gear - 1 : '9';
+}
+
+// Where the red part of the dial starts, or far away if nobody knows yet
+static int32_t red_from(const Drive* d) {
+    return d->redline ? d->redline * 92 / 100 : d->revs > 3000 ? d->revs * 95 / 100 : 99999;
+}
+
+// The top of the dial, in whole thousands
+static int32_t dial_top(const Drive* d) {
+    int32_t high = d->revs > d->redline ? d->revs : d->redline;
+    int32_t top = (high + 1099) / 1000 * 1000;
+    return top < 6000 ? 6000 : top;
+}
+
+static void big_speed(Canvas* c, const Pc* p, int right_x, int y, int w, int h, int t) {
+    char s[12];
+    snprintf(s, sizeof(s), "%ld", (long)shown(p, p->drive.v[DSpeed]));
+    int n = strlen(s);
+    if(n > 3) n = 3;
+    for(int i = 0; i < n; i++) big(c, right_x - (n - i) * (w + 4) + 4, y, w, h, t, s[i]);
+}
+
+// The shift light: a solid block that's hard to miss
+static void shift_box(Canvas* c, int x, int y, int w, int h) {
+    canvas_draw_box(c, x, y, w, h);
+    canvas_set_color(c, ColorWhite);
+    canvas_set_font(c, FontPrimary);
+    mid(c, x + w / 2, y + h / 2 + 4, "SHIFT!");
+    canvas_set_color(c, ColorBlack);
+}
+
+static void gear_box(Canvas* c, const Pc* p, int x, int y, int w, int h) {
+    if(drive_shift(p)) {
+        canvas_draw_rbox(c, x, y, w, h, 3);
+        canvas_set_color(c, ColorWhite);
+    } else
+        canvas_draw_rframe(c, x, y, w, h, 3);
+    char name = gear_name(p->drive.v[DGear]);
+    // A 1 sits on the right side of its space, so it's moved to the middle
+    big(c, x + 5 - (name == '1' ? (w - 14) / 2 : 0), y + 5, w - 10, h - 10, 4, name);
+    canvas_set_color(c, ColorBlack);
+}
+
+static void turn_signal(Canvas* c, int x, int y, int way) {
+    for(int i = 0; i < 5; i++) canvas_draw_line(c, x + way * i, y - i, x + way * i, y + i);
+}
+
+// Little dashboard symbols. Each row is one line of dots, starting from the lowest bit.
+typedef struct {
+    uint8_t w;
+    uint16_t row[9];
+} Lamp;
+
+static const Lamp icon_engine = {13, {0x00F8, 0x0020, 0x01FC, 0x1B05, 0x1E07, 0x1E05, 0x1B05, 0x01FC, 0x0000}};
+static const Lamp icon_oil = {13, {0x0000, 0x00E0, 0x1040, 0x0BF9, 0x15FF, 0x0202, 0x1202, 0x03FE, 0x0000}};
+static const Lamp icon_battery = {10, {0x0000, 0x0186, 0x03FF, 0x0281, 0x03CD, 0x0281, 0x0201, 0x03FF, 0x0000}};
+static const Lamp icon_fuel = {8, {0x001F, 0x0051, 0x0091, 0x009F, 0x00DF, 0x005F, 0x005F, 0x005F, 0x007F}};
+static const Lamp icon_tire = {9, {0x0082, 0x0111, 0x0111, 0x0111, 0x0111, 0x0101, 0x0111, 0x0082, 0x007C}};
+static const Lamp icon_brake = {9, {0x007C, 0x0082, 0x0139, 0x0129, 0x0139, 0x0109, 0x0109, 0x0082, 0x007C}};
+static const Lamp icon_beam = {11, {0x0000, 0x0000, 0x07DE, 0x0011, 0x07D1, 0x0011, 0x07DE, 0x0000, 0x0000}};
+
+static void icon(Canvas* c, int x, int y, const Lamp* k) {
+    for(int j = 0; j < 9; j++)
+        for(int i = 0; i < k->w; i++)
+            if(k->row[j] >> i & 1) canvas_draw_dot(c, x + i, y + j);
+}
+
+static const Lamp icon_bluetooth = {5, {0x0004, 0x000C, 0x0015, 0x000E, 0x0004, 0x000E, 0x0015, 0x000C, 0x0004}};
+static const Lamp icon_usb = {7, {0x0008, 0x001C, 0x0068, 0x006B, 0x002B, 0x001A, 0x000C, 0x0008, 0x001C}};
+
+void link_draw(Canvas* c, const Pc* p, int x, int y) {
+    if(p->wireless)
+        icon(c, x + 1, y, &icon_bluetooth);
+    else
+        icon(c, x, y, &icon_usb);
+}
+
+// All the lights that are on, side by side
+static void lamps(Canvas* c, const Drive* d, int x, int y) {
+    int32_t l = d->v[DLights];
+    const struct {
+        bool on;
+        const Lamp* icon;
+        const char* name;
+    } all[] = {
+        {d->lamps & LAMP_ENGINE, &icon_engine, NULL},
+        {l & LIGHT_OIL, &icon_oil, NULL},
+        {l & LIGHT_BATTERY, &icon_battery, NULL},
+        {(d->lamps & LAMP_FUEL) || d->v[DFuel] < 10, &icon_fuel, NULL},
+        {d->lamps & LAMP_TIRE, &icon_tire, NULL},
+        {l & LIGHT_BRAKE, &icon_brake, NULL},
+        {l & LIGHT_BEAM, &icon_beam, NULL},
+        {l & LIGHT_TC, NULL, "TC"},
+        {l & LIGHT_ABS, NULL, "ABS"},
+    };
+    canvas_set_font(c, FontSecondary);
+    for(size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++) {
+        if(!all[i].on) continue;
+        int w = all[i].icon ? all[i].icon->w : canvas_string_width(c, all[i].name);
+        if(x + w > 121) return; // full
+        if(all[i].icon) {
+            icon(c, x, y, all[i].icon);
+        } else {
+            canvas_draw_str(c, x, y + 8, all[i].name);
+        }
+        x += w + 2;
+    }
+}
+
+static void view_race(Canvas* c, const Pc* p) {
+    const Drive* d = &p->drive;
+    int32_t top = dial_top(d), w = d->v[DRpm] * 126 / top;
+    if(w > 126) w = 126;
+    canvas_draw_frame(c, 0, 0, 128, 11);
+    for(int x = 0; x < w; x++) // red line in solid, the rest in blocks
+        if(x % 6 != 5 || x * top >= red_from(d) * 126) canvas_draw_line(c, 1 + x, 1, 1 + x, 9);
+    for(int k = 1000; k < top; k += 1000) canvas_draw_line(c, k * 126 / top, 11, k * 126 / top, 13);
+    gear_box(c, p, 0, 16, 28, 36);
+    big_speed(c, p, 101, 17, 19, 34, 5);
+    canvas_set_font(c, FontSecondary);
+    right(c, 128, 25, metric(p) ? "km/h" : "mph");
+    char s[16];
+    snprintf(s, sizeof(s), "%ld", (long)d->v[DRpm]);
+    right(c, 128, 39, s);
+    right(c, 128, 48, "rpm");
+    lamps(c, d, 8, 55);
+    if(drive_shift(p)) { // over the little lights, but only for a moment
+        shift_box(c, 0, 53, 128, 11);
+        return;
+    }
+    if(d->v[DLights] & LIGHT_LEFT) turn_signal(c, 1, 59, 1);
+    if(d->v[DLights] & LIGHT_RIGHT) turn_signal(c, 126, 59, -1);
+}
+
+static int rnd(float v) {
+    return (int)(v < 0 ? v - 0.5f : v + 0.5f);
+}
+
+static void view_dial(Canvas* c, const Pc* p) {
+    const Drive* d = &p->drive;
+    const int cx = 37, cy = 35, r = 33;
+    const float from = 2.3562f, sweep = 4.7124f; // three quarters of a circle
+    int32_t top = dial_top(d);
+    int marks = top / 1000, every = marks > 9 ? 2 : 1;
+    canvas_set_font(c, FontSecondary);
+    for(int i = 0; i <= 120; i++) {
+        float a = from + sweep * i / 120, ca = pc_sine(a + 1.5708f), sa = pc_sine(a);
+        canvas_draw_dot(c, cx + rnd(r * ca), cy + rnd(r * sa));
+        if(i * top >= red_from(d) * 120)
+            canvas_draw_line(c, cx + rnd(r * ca), cy + rnd(r * sa), cx + rnd((r - 3) * ca), cy + rnd((r - 3) * sa));
+    }
+    for(int k = 0; k <= marks; k++) {
+        float a = from + sweep * k / marks, ca = pc_sine(a + 1.5708f), sa = pc_sine(a);
+        canvas_draw_line(c, cx + rnd(r * ca), cy + rnd(r * sa), cx + rnd((r - 4) * ca), cy + rnd((r - 4) * sa));
+        char s[8];
+        snprintf(s, sizeof(s), "%d", k);
+        if(k % every == 0) mid(c, cx + rnd((r - 9) * ca), cy + rnd((r - 9) * sa) + 4, s);
+    }
+    float at = (float)d->v[DRpm] / top;
+    float a = from + sweep * (at > 1 ? 1 : at), ca = pc_sine(a + 1.5708f), sa = pc_sine(a);
+    int tx = cx + rnd((r - 5) * ca), ty = cy + rnd((r - 5) * sa);
+    canvas_draw_line(c, cx, cy, tx, ty);
+    canvas_draw_line(c, cx + 1, cy, tx, ty);
+    canvas_draw_line(c, cx, cy + 1, tx, ty);
+    canvas_draw_disc(c, cx, cy, 3);
+    mid(c, cx, 63, "x1000");
+    big_speed(c, p, 127, 1, 13, 24, 4);
+    if(!drive_shift(p)) mid(c, 103, 36, metric(p) ? "km/h" : "mph");
+    gear_box(c, p, 91, 38, 23, 26);
+    if(drive_shift(p)) shift_box(c, 80, 26, 48, 11);
+}
+
+static void bar(Canvas* c, int y, const char* name, int32_t v) {
+    canvas_draw_str(c, 1, y + 7, name);
+    canvas_draw_frame(c, 31, y, 60, 7);
+    if(v > 0) canvas_draw_box(c, 32, y + 1, v * 58 / 100, 5);
+}
+
+// The same light for the views with a title bar
+static void shift_title(Canvas* c, const Pc* p) {
+    if(!drive_shift(p)) return;
+    canvas_set_color(c, ColorWhite);
+    canvas_draw_box(c, 84, 1, 43, 9);
+    canvas_set_color(c, ColorBlack);
+    canvas_set_font(c, FontPrimary);
+    mid(c, 105, 9, "SHIFT!");
+    canvas_set_font(c, FontSecondary);
+}
+
+static void title(Canvas* c, const char* s) {
+    canvas_draw_box(c, 0, 0, 128, 11);
+    canvas_set_color(c, ColorWhite);
+    canvas_set_font(c, FontPrimary);
+    char t[24]; // long car names stop before the corner
+    snprintf(t, sizeof(t), "%s", s);
+    for(size_t n = strlen(t); n && canvas_string_width(c, t) > 112; n--) t[n - 1] = 0;
+    canvas_draw_str(c, 3, 9, t);
+    canvas_set_color(c, ColorBlack);
+    canvas_set_font(c, FontSecondary);
+}
+
+static void view_car(Canvas* c, const Pc* p) {
+    const Drive* d = &p->drive;
+    char s[32];
+    bool cel = p->set[SetTemps] == 2;
+    title(c, d->car[0] ? d->car : "MY CAR");
+    bar(c, 14, "Gas", d->v[DGas]);
+    bar(c, 23, "Brake", d->v[DBrake]);
+    bar(c, 32, "Clutch", d->v[DClutch]);
+    bar(c, 41, "Fuel", d->v[DFuel]);
+    snprintf(s, sizeof(s), "%ld%%", (long)d->v[DFuel]);
+    right(c, 127, 48, s);
+    long w = d->v[DWater], o = d->v[DOil];
+    snprintf(s, sizeof(s), "Water %ld%c", cel ? w : w * 9 / 5 + 32, cel ? 'C' : 'F');
+    canvas_draw_str(c, 1, 62, s);
+    snprintf(s, sizeof(s), "Oil %ld%c", cel ? o : o * 9 / 5 + 32, cel ? 'C' : 'F');
+    right(c, 127, 62, s);
+    if(d->v[DTurbo] > 2) {
+        canvas_draw_str(c, 97, 21, "Turbo");
+        snprintf(s, sizeof(s), "%ld psi", (long)d->v[DTurbo] * 145 / 1000);
+        right(c, 127, 30, s);
+    }
+}
+
+// Codes for what's broken. The order matches the BeamNG mod.
+static void view_codes(Canvas* c, const Pc* p) {
+    static const struct {
+        const char* code;
+        const char* text;
+    } all[] = {
+        {"P0335", "Engine is dead"},   {"P0217", "Engine overheating"}, {"P0298", "Oil too hot"},
+        {"P0128", "Radiator leak"},    {"P0521", "Oil leak"},           {"P0524", "Low on oil"},
+        {"P0301", "Head gasket blown"}, {"P0302", "Piston rings bad"},  {"P0325", "Rod knock"},
+        {"P0300", "Engine damaged"},   {"P0299", "Turbo or intake"},    {"P0420", "Exhaust broken"},
+        {"P0101", "Water in engine"},  {"P0700", "Drivetrain broken"},  {"P0455", "Fuel tank leak"},
+        {"C0750", "Flat tire"},        {"C0040", "Wheel fell off"},     {"C0110", "Brakes broken"},
+    };
+    const Drive* d = &p->drive;
+    char s[32];
+    title(c, "CAR CODES");
+    int n = 0;
+    for(size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++) {
+        if(!(d->codes >> i & 1)) continue;
+        if(n++ >= 5) continue;
+        int y = 2 + n * 10;
+        canvas_draw_str(c, 1, y + 8, all[i].code);
+        canvas_draw_str(c, 35, y + 8, all[i].text);
+    }
+    if(n) {
+        snprintf(s, sizeof(s), n > 5 ? "%d (+%d)" : "%d", n, n - 5);
+        canvas_set_color(c, ColorWhite);
+        right(c, 115, 9, s);
+        canvas_set_color(c, ColorBlack);
+        return;
+    }
+    canvas_set_font(c, FontPrimary);
+    mid(c, 64, 32, d->extra ? "No codes" : "Needs the BeamNG mod");
+    canvas_set_font(c, FontSecondary);
+    mid(c, 64, 46, d->extra ? (d->lamps & LAMP_ENGINE ? "But the engine light is on" : "Your car is healthy") :
+                              "PC Scanner Dash");
+}
+
+static const char* seconds(char* s, size_t n, uint32_t ms) {
+    if(!ms || ms > 999000)
+        snprintf(s, n, "--");
+    else
+        snprintf(s, n, "%lu.%02lus", (unsigned long)(ms / 1000), (unsigned long)(ms % 1000 / 10));
+    return s;
+}
+
+static void view_best(Canvas* c, const Pc* p) {
+    const Drive* d = &p->drive;
+    char s[32];
+    title(c, "RACE TIMER");
+    right(c, 88, 21, "last");
+    right(c, 127, 21, "best");
+    canvas_draw_str(c, 1, 31, metric(p) ? "0-100" : "0-60 mph");
+    right(c, 88, 31, seconds(s, sizeof(s), d->sprint));
+    right(c, 127, 31, seconds(s, sizeof(s), d->sprint_best));
+    canvas_draw_str(c, 1, 41, "1/4 mile");
+    right(c, 88, 41, seconds(s, sizeof(s), d->quarter));
+    right(c, 127, 41, seconds(s, sizeof(s), d->quarter_best));
+    canvas_draw_line(c, 0, 44, 127, 44);
+    snprintf(s, sizeof(s), "Top %ld %s", (long)shown(p, d->top), metric(p) ? "km/h" : "mph");
+    canvas_draw_str(c, 1, 53, s);
+    if(d->run == RunGoing && !d->quarter) {
+        uint32_t t = d->v[DTime] - d->start;
+        char u[16];
+        snprintf(s, sizeof(s), "GO! %s", seconds(u, sizeof(u), t));
+    } else
+        snprintf(s, sizeof(s), d->run == RunReady ? "Ready! Hit it" : "Stop the car to start");
+    canvas_draw_str(c, 1, 62, s);
+}
+
+static const char* distance(const Pc* p, char* s, size_t n, int32_t meters) {
+    long tenths = metric(p) ? meters / 100 : meters / 161;
+    snprintf(s, n, "%ld.%ld%s", tenths / 10, tenths % 10, metric(p) ? "km" : "mi");
+    return s;
+}
+
+static const char* minutes(char* s, size_t n, int32_t secs) {
+    if(secs >= 3600)
+        snprintf(s, n, "%ldh%ldm", (long)(secs / 3600), (long)(secs % 3600 / 60));
+    else
+        snprintf(s, n, "%ldm%lds", (long)(secs / 60), (long)(secs % 60));
+    return s;
+}
+
+// The recap after BeamNG closes
+void trip_draw(Canvas* c, const Pc* p, uint8_t sheet) {
+    const Trip* t = &p->trip;
+    const char* unit = metric(p) ? "km/h" : "mph";
+    char s[48], a[20], b[20];
+    canvas_set_font(c, FontSecondary);
+    if(sheet == 0) {
+        canvas_draw_str(c, 1, 20, "Top speed");
+        canvas_set_font(c, FontPrimary);
+        snprintf(s, sizeof(s), "%ld %s%s", (long)shown(p, t->top), unit, t->record ? " NEW!" : "");
+        right(c, 127, 20, s);
+        canvas_set_font(c, FontSecondary);
+        snprintf(s, sizeof(s), "Drove %s in %s", distance(p, a, sizeof(a), t->meters), minutes(b, sizeof(b), t->secs));
+        canvas_draw_str(c, 1, 30, s);
+        snprintf(s, sizeof(s), "Cars %ld", (long)t->cars);
+        canvas_draw_str(c, 1, 41, s);
+        snprintf(s, sizeof(s), "Resets %ld", (long)t->resets);
+        canvas_draw_str(c, 66, 41, s);
+        snprintf(s, sizeof(s), "Crashes %ld", (long)t->crashes);
+        canvas_draw_str(c, 1, 51, s);
+        snprintf(s, sizeof(s), "Jump %s", seconds(a, sizeof(a), t->jump));
+        canvas_draw_str(c, 66, 51, s);
+        snprintf(s, sizeof(s), "%s %s", p->drive.run_km ? "0-100" : "0-60", seconds(a, sizeof(a), p->drive.sprint_best));
+        canvas_draw_str(c, 1, 61, s);
+        snprintf(s, sizeof(s), "1/4 mi %s", seconds(a, sizeof(a), p->drive.quarter_best));
+        canvas_draw_str(c, 66, 61, s);
+        return;
+    }
+    for(int i = 0; i < 2; i++) {
+        int k = (sheet - 1) * 2 + i, y = 13 + i * 26;
+        if(k >= t->listed) return;
+        const TripCar* car = &t->car[k];
+        if(i) canvas_draw_line(c, 0, y - 1, 127, y - 1);
+        canvas_set_font(c, FontPrimary);
+        snprintf(s, sizeof(s), "%s", car->name);
+        for(size_t n = strlen(s); n && canvas_string_width(c, s) > 126; n--) s[n - 1] = 0;
+        canvas_draw_str(c, 1, y + 8, s);
+        canvas_set_font(c, FontSecondary);
+        snprintf(s, sizeof(s), "%ld %s", (long)shown(p, car->top), unit);
+        canvas_draw_str(c, 1, y + 16, s);
+        right(c, 127, y + 16, distance(p, a, sizeof(a), car->meters));
+        snprintf(s, sizeof(s), "%ld reset%s", (long)car->resets, car->resets == 1 ? "" : "s");
+        canvas_draw_str(c, 1, y + 24, s);
+        right(c, 127, y + 24, minutes(a, sizeof(a), car->secs));
+    }
+}
+
+void drive_draw(Canvas* c, const Pc* p) {
+    static void (*const views[DRIVE_VIEWS])(Canvas*, const Pc*) = {
+        view_race, view_dial, view_car, view_codes, view_best};
+    const Drive* d = &p->drive;
+    if(d->count && d->state != DriveClosed) {
+        views[d->view](c, p);
+        // The title bar has room in the corner, unless the shift light is on. The gauges have a gap.
+        if(d->view > 1) {
+            canvas_set_color(c, ColorWhite);
+            if(!drive_shift(p)) link_draw(c, p, 119, 1);
+            canvas_set_color(c, ColorBlack);
+            shift_title(c, p);
+        } else
+            link_draw(c, p, d->view ? 119 : 29, d->view ? 54 : 16);
+        if(d->state == DriveOn) return;
+        canvas_set_color(c, ColorWhite);
+        canvas_draw_box(c, 34, 23, 60, 17);
+        canvas_set_color(c, ColorBlack);
+        canvas_draw_rframe(c, 34, 23, 60, 17, 3);
+        canvas_set_font(c, FontPrimary);
+        mid(c, 64, 35, "PAUSED");
+        return;
+    }
+    title(c, "BEAMNG");
+    canvas_set_font(c, FontPrimary);
+    if(d->state == DriveBusy) {
+        mid(c, 64, 27, "Something's in the way");
+        canvas_set_font(c, FontSecondary);
+        mid(c, 64, 41, "Another dashboard program");
+        mid(c, 64, 51, "is using port 4444");
+    } else if(d->state == DriveQuiet) {
+        mid(c, 64, 25, "Get in a car!");
+        canvas_set_font(c, FontSecondary);
+        mid(c, 64, 38, "Still nothing? Turn on");
+        mid(c, 64, 48, "\"pc_scanner_dash\" in");
+        mid(c, 64, 58, "BeamNG's Mods menu");
+    } else {
+        mid(c, 64, 28, "BeamNG isn't open");
+        canvas_set_font(c, FontSecondary);
+        mid(c, 64, 42, "Start driving and your");
+        mid(c, 64, 52, "dashboard shows up here");
+    }
+}

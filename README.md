@@ -1,0 +1,88 @@
+# PC Scanner for Flipper Zero
+
+Like a car's OBD2 reader, but for your PC. Your Flipper shows live temperatures and usage, notices when you start a game, and turns into a working dashboard for BeamNG.drive. It works over USB or Bluetooth.
+
+![PC Scanner](Pictures/pc-scanner.png)
+
+## Install
+
+1. Download **[PC-Scanner.zip](https://github.com/fadedking007/pc-scanner/raw/main/PC-Scanner.zip)** and unzip it.
+2. Plug in your Flipper and close qFlipper.
+3. Double-click **INSTALL**.
+
+It sets up the PC program, the Flipper app and the BeamNG mod in one go, and skips anything you don't have. Windows may warn you that it doesn't recognize the file, because it isn't signed. Everything it runs is plain text, so you can read it first.
+
+Then open **Apps > USB > PC Scanner** on the Flipper.
+
+**For Bluetooth**, open the app, unplug the cable, and pair **PC Scan ...** in Windows Settings once.
+
+## What it does
+
+**PC readings.** CPU and GPU temperature and use, memory, disk, network, graphs, and "trouble codes" such as *P0217 CPU overheating* with a fix you can start from the Flipper. There are optional warnings that buzz, flash or show a message.
+
+**Game mode.** It opens by itself once you're really playing, and gives you a recap when you quit. A game that's just open in the background doesn't count, and neither does the Roblox home screen.
+
+![Game mode](Pictures/game-mode.png)
+
+**BeamNG dashboard.** It shows up by itself while BeamNG is open. Speed, gear, revs, a shift light set to each car's real redline, check engine and other warning lights, codes for what's broken on your car, and 0-60 and quarter mile timers.
+
+![BeamNG dashboard](Pictures/beamng-dashboard.png)
+
+After you play, you get your top speed, distance, cars used, resets, crashes and longest jump. Every drive is also saved in `%LOCALAPPDATA%\PC Scanner\BeamNG_drives.txt`.
+
+![After you play](Pictures/after-you-play.png)
+
+## Updates
+
+PC Scanner checks for a new version once a day. When there is one, your Flipper asks if you want it. Say yes and it updates the PC program, the BeamNG mod and the Flipper app, over USB or Bluetooth. You can also right-click the orange gauge near the clock.
+
+Nothing is installed without asking. To turn the checks off, right-click the gauge and untick **Check for new versions**.
+
+## What you need
+
+- Windows 10 or 11. The basic PC readings also work on Mac and Linux with the script in `Extras`, but game mode and BeamNG don't.
+- A Flipper Zero with an SD card.
+- For the dashboard: BeamNG.drive 0.32 or newer.
+
+| Firmware | Status |
+|---|---|
+| Momentum mntm-012 | Tested on a real Flipper |
+| Official 1.5.1 | Built for it, not tested on a real Flipper yet |
+| Unleashed unlshd-098, RogueMaster | Should work with the official build, not tested yet |
+
+The installer checks your firmware and picks the right app. If you test one of these, please say how it went.
+
+## Good to know
+
+- **CPU temperature** comes from Windows, and some PCs only give a rough number or none. For the real sensor, run [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) and PC Scanner uses it by itself.
+- **Crashes** in the BeamNG recap are a guess, based on sudden jumps in damage.
+- **Car code numbers** are matched to BeamNG's damage by hand. They're for fun, not for fixing a real car.
+
+## Is it safe?
+
+- It needs no admin rights, and your readings never leave your PC and Flipper.
+- The only thing it uses the internet for is updates. It gets them from this GitHub page, checks that the download matches, and always asks first.
+- The Flipper can only ask the PC for seven things: restart, open Storage, Power or Battery settings, open Task Manager, stop the program, or install an update. A restart needs a long press.
+- To notice games, it asks Windows for the file name of the program in front. It never touches the game itself. For Roblox, it also looks in Roblox's own log on your PC for lines about joining and leaving a game.
+- The BeamNG mod only reads values. It sends them to your own PC, not over the network.
+
+## What's in here
+
+| | |
+|---|---|
+| `INSTALL.bat` | Sets everything up |
+| `UNINSTALL.bat` | Takes everything out again |
+| `Extras` | Install just one part, plus the Mac and Linux script |
+| `Files` | What the installer uses |
+| `Source` | The code for the Flipper app and the BeamNG mod |
+
+## Build it yourself
+
+Copy `Source/Flipper app/pc_scanner` into `applications_user` in your firmware's code, then run `./fbt fap_pc_scanner`. The BeamNG mod is the `lua` folder in a zip.
+
+## Credits
+
+- The Bluetooth serial code comes from [PC Monitor](https://github.com/TheSainEyereg/flipper-pc-monitor) by TheSainEyereg (MIT), based on work by Willy-JL. See `Source/Flipper app/pc_scanner/LICENSE_ble_serial.txt`.
+- Idea, design and testing by fadedking007. The code was written by Claude, an AI made by Anthropic.
+
+This is a fan project. It isn't made by or connected to Flipper Devices or BeamNG.

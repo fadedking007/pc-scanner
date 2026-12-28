@@ -1,0 +1,291 @@
+#pragma once
+#include <gui/canvas.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define APP_VERSION "3.1"
+#define BOOT_FRAMES 38 // tenths of a second, about
+#define PAGES 10
+#define PAGE_GRAPH 3
+#define PAGE_GAME 4
+#define PAGE_DRIVE 5
+#define PAGE_CODES 6
+#define PAGE_SETTINGS 8
+#define PAGE_QUIT 9
+#define DRIVE_VIEWS 5
+#define TRIP_CARS 6
+#define HIST 104
+#define NONE (-1) // the PC couldn't read this one
+
+// Order of the numbers in an "S" line. Must match the PC programs.
+typedef enum {
+    VCpu, // %
+    VCpuTemp, // C
+    VGpu, // %
+    VGpuTemp, // C
+    VRam, // %
+    VRamUsed, // GB x10
+    VRamTotal, // GB x10
+    VDiskBusy, // %
+    VDiskFull, // %, system drive
+    VNetDown, // KB/s
+    VNetUp, // KB/s
+    VCpuMhz,
+    VGpuWatts,
+    VVramUsed, // GB x10
+    VVramTotal, // GB x10
+    VFan, // GPU fan %
+    VUptime, // minutes
+    VBattery, // %
+    VProcs,
+    VCount,
+} Value;
+
+// Things the PC can be asked to do. The PC only knows these, and picks what each one means.
+typedef enum {
+    FixNone,
+    FixRestart,
+    FixStorage,
+    FixTasks,
+    FixPower,
+    FixBattery,
+    FixStop, // not a repair: closes the program on the PC
+    FixUpdate, // installs the new version the PC found
+} Fix;
+
+typedef enum {
+    JobIdle,
+    JobConfirm, // asking the person
+    JobSending, // waiting for the PC to say yes
+    JobDone,
+    JobFailed,
+} Job;
+
+typedef enum {
+    SetLight,
+    SetDark,
+    SetTemps,
+    SetFlip,
+    SetWarn, // the switch for all warnings
+    SetBuzz,
+    SetFlash,
+    SetMessage,
+    SetRed,
+    SetCpuTemp,
+    SetGpuTemp,
+    SetCpuUse,
+    SetGpuUse,
+    // New ones go at the end, so that settings saved by older versions still load
+    SetBoot,
+    SetGame, // show games and BeamNG by themselves
+    SetSpeed,
+    SetShift,
+    SetCount,
+    SetTest = SetCount, // a button at the end of the list, not a setting
+    SetRows,
+} Setting;
+
+typedef enum {
+    WarnCpuTemp,
+    WarnGpuTemp,
+    WarnCpuUse,
+    WarnGpuUse,
+    WarnCount,
+} Warn;
+
+typedef enum {
+    UpdateOff,
+    UpdateReceiving,
+    UpdateChecking,
+    UpdateDone,
+    UpdateFailed,
+} UpdateState;
+
+typedef struct {
+    UpdateState state;
+    uint32_t size, got;
+    uint8_t md5[16];
+} Update;
+
+// Order of the numbers in a "D" line, from BeamNG
+typedef enum {
+    DTime, // ms
+    DFlags,
+    DGear, // 0 reverse, 1 neutral, 2 first
+    DSpeed, // cm a second
+    DRpm,
+    DTurbo, // bar x100
+    DWater, // C
+    DFuel, // %
+    DOil, // C
+    DLights,
+    DGas, // %
+    DBrake, // %
+    DClutch, // %
+    DCount,
+} DriveValue;
+
+typedef enum {
+    DriveClosed, // BeamNG isn't open
+    DriveQuiet, // open, but not sending anything
+    DriveBusy, // another program has the port
+    DriveOn,
+} DriveState;
+
+typedef enum {
+    RunNone,
+    RunReady, // standing still
+    RunGoing,
+} Run;
+
+typedef struct {
+    int32_t v[DCount];
+    uint32_t count;
+    DriveState state;
+    uint8_t view;
+    int32_t top, revs; // highest so far
+    uint8_t steady; // readings since the revs last went higher than ever
+    Run run;
+    bool run_km;
+    uint32_t start;
+    uint64_t far;
+    uint32_t sprint, sprint_best, quarter, quarter_best; // ms
+    // These come from the BeamNG mod, so they may be missing
+    bool extra, metric;
+    int32_t lamps, codes;
+    int32_t redline; // 0 if the game didn't say
+    char car[24];
+} Drive;
+
+typedef struct {
+    char name[24];
+    int32_t secs, meters, top, resets;
+} TripCar;
+
+// What happened in BeamNG, for the recap
+typedef struct {
+    int32_t id, secs, meters, top, resets, crashes, jump, cars, record;
+    uint8_t listed;
+    TripCar car[TRIP_CARS];
+} Trip;
+
+typedef struct {
+    bool on; // a game is running
+    bool recap; // the last one just ended
+    int32_t secs;
+    char name[22];
+    int32_t id, mins, cpu_temp, gpu_temp, cpu, gpu, watts;
+    char last[22];
+    uint8_t page_was;
+    uint8_t sheet; // which part of the recap is showing
+    bool ping; // buzz once
+} Game;
+
+#define AIR_PIECE 196
+
+typedef struct {
+    uint8_t snap[1024]; // the picture being sent
+    uint8_t pack[1040];
+    size_t size;
+    uint8_t turn;
+    bool has;
+} Air;
+
+typedef struct {
+    bool air_ask, air_fresh;
+    uint8_t air_token, air_piece;
+    uint8_t remote; // a button pressed on the PC
+    Drive drive;
+    Game game;
+    Trip trip;
+    Update update;
+    char offer[10]; // the new version
+    bool offered; // ask about it as soon as nothing else is going on
+    void* io; // the open file, for the functions below
+    int32_t v[VCount];
+    int32_t peak[VCount];
+    char host[22], cpu[30], gpu[30];
+    bool leave; // the PC needs the USB port, so close the app
+    bool live; // numbers are arriving
+    bool driving; // BeamNG has sent something since it was opened
+    bool wireless; // the last reading came over Bluetooth
+    uint32_t lines, bad, valid;
+    int8_t hist[4][HIST]; // cpu, gpu, cpu temp, gpu temp
+    uint8_t hist_n;
+    uint8_t page, series, sel;
+    Job job;
+    Fix fix;
+    uint16_t job_id;
+    uint32_t job_frame;
+    uint32_t frame;
+    float needle[2];
+    uint8_t set[SetCount]; // which choice is picked for each setting
+    uint8_t set_sel;
+    uint32_t touched; // frame of the last button press
+    // Warnings
+    uint8_t over[WarnCount], under[WarnCount]; // readings in a row past the limit, or safe
+    uint8_t latched; // already warned about, one bit each
+    uint8_t warn; // being shown now, one bit each
+    uint32_t warn_frame;
+    bool testing;
+    // Start-up screen
+    bool booting, sweep;
+    uint32_t boot_frame;
+} Pc;
+
+typedef struct {
+    const char* code;
+    const char* text;
+    bool bad;
+    Fix fix;
+} Code;
+
+void pc_init(Pc* p);
+void pc_reset_peaks(Pc* p);
+// Takes one line from the PC, without the line ending. Returns true if it was a good reading.
+bool pc_parse(Pc* p, char* line);
+const char* pc_fix_text(Fix fix);
+void update_line(Pc* p, char kind, const char* s);
+bool pc_read_int(const char** s, int32_t* out);
+size_t air_pack(const uint8_t* in, size_t n, uint8_t* out);
+void air_line(Pc* p, char kind, const char* s);
+size_t air_reply(Air* a, const Pc* p, const uint8_t* screen, uint8_t turn, uint8_t* out);
+int update_decode(const char* s, uint8_t* out, int max);
+// These do the saving. They live in pc_scanner.c.
+bool update_io_begin(void* io);
+bool update_io_write(void* io, const uint8_t* data, size_t n);
+void update_io_cancel(void* io);
+void pc_defaults(Pc* p);
+bool pc_settings_ok(const uint8_t* set);
+// Which setting is on a row of the Settings page
+Setting pc_row(uint8_t row);
+void pc_boot_end(Pc* p);
+// Moves a setting to its next choice
+void pc_next(Pc* p, Setting s);
+// The limit as a number, or 0 if that warning is off
+int pc_limit(const Pc* p, Warn w);
+// Call once for each new reading
+void pc_check(Pc* p);
+void pc_warn_test(Pc* p);
+bool pc_flashing(const Pc* p);
+uint8_t pc_codes(const Pc* p, Code* out, uint8_t max);
+void pc_draw(Canvas* c, const Pc* p);
+float pc_sine(float a);
+void drive_reset(Drive* d);
+bool drive_line(Pc* p, const char* s);
+bool drive_shift(const Pc* p);
+// A USB or Bluetooth symbol, 7 dots wide and 9 high
+void link_draw(Canvas* c, const Pc* p, int x, int y);
+void drive_draw(Canvas* c, const Pc* p);
+void game_leave(Pc* p);
+// Moves to the next page, or the one before. The game page only exists during a game and for the
+// recap after it, and the BeamNG page only while BeamNG is open.
+void pc_turn(Pc* p, int way);
+void pc_offer(Pc* p);
+bool pc_page_shown(const Pc* p, uint8_t page);
+uint8_t recap_sheets(const Pc* p);
+void trip_draw(Canvas* c, const Pc* p, uint8_t sheet);
+void extra_line(Pc* p, const char* s);
+void trip_line(Pc* p, char kind, const char* s);
+void pc_copy(char* to, const char* from, size_t size);

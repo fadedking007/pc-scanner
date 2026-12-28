@@ -1,0 +1,741 @@
+#include "pc.h"
+#include <stdio.h>
+#include <string.h>
+
+#define PI_F 3.14159265f
+
+float pc_sine(float a) {
+    while(a > PI_F) a -= 2 * PI_F;
+    while(a < -PI_F) a += 2 * PI_F;
+    float y = 1.27323954f * a - 0.40528473f * a * (a < 0 ? -a : a);
+    return 0.225f * (y * (y < 0 ? -y : y) - y) + y;
+}
+
+static int rnd(float v) {
+    return (int)(v < 0 ? v - 0.5f : v + 0.5f);
+}
+
+static void right(Canvas* c, int x, int y, const char* s) {
+    canvas_draw_str_aligned(c, x, y, AlignRight, AlignBottom, s);
+}
+
+static void mid(Canvas* c, int x, int y, const char* s) {
+    canvas_draw_str_aligned(c, x, y, AlignCenter, AlignBottom, s);
+}
+
+// Whole number with a unit, or dashes if the PC can't read it
+static const char* num(char* t, size_t n, int32_t v, const char* unit) {
+    if(v == NONE)
+        snprintf(t, n, "--");
+    else
+        snprintf(t, n, "%ld%s", (long)v, unit);
+    return t;
+}
+
+static const char* tenths(char* t, size_t n, int32_t v) {
+    if(v == NONE)
+        snprintf(t, n, "--");
+    else if(v >= 1000)
+        snprintf(t, n, "%ld", (long)(v / 10));
+    else
+        snprintf(t, n, "%ld.%ld", (long)(v / 10), (long)(v % 10));
+    return t;
+}
+
+static const char* speed(char* t, size_t n, int32_t kb) {
+    if(kb == NONE)
+        snprintf(t, n, "--");
+    else if(kb < 1000)
+        snprintf(t, n, "%ldK", (long)kb);
+    else
+        snprintf(t, n, "%ld.%ldM", (long)(kb / 1000), (long)(kb % 1000 / 100));
+    return t;
+}
+
+// Pictures of the Flipper's own buttons, with the middle at x, y
+static void ok_icon(Canvas* c, int x, int y) {
+    canvas_draw_circle(c, x, y, 4);
+    canvas_draw_disc(c, x, y, 2);
+}
+
+static void back_icon(Canvas* c, int x, int y) {
+    for(int i = 0; i < 4; i++)
+        canvas_draw_line(c, x - 5 + i, y - 1 - i, x - 5 + i, y - 1 + i);
+    canvas_draw_line(c, x - 2, y - 1, x + 3, y - 1);
+    canvas_draw_line(c, x + 4, y, x + 4, y + 2);
+    canvas_draw_line(c, x, y + 3, x + 3, y + 3);
+}
+
+// Button picture and a word, ending at the right edge
+static void ok_hint(Canvas* c, int y, const char* s) {
+    right(c, 126, y, s);
+    ok_icon(c, 126 - canvas_string_width(c, s) - 7, y - 4);
+}
+
+// Warning triangle in the title bar
+static void sign(Canvas* c, int x) {
+    canvas_draw_line(c, x, 2, x - 4, 8);
+    canvas_draw_line(c, x, 2, x + 4, 8);
+    canvas_draw_line(c, x - 4, 8, x + 4, 8);
+    canvas_draw_line(c, x, 4, x, 5);
+    canvas_draw_dot(c, x, 7);
+}
+
+static int fahr(int32_t temp) {
+    return temp * 9 / 5 + 32;
+}
+
+// A temperature in the units picked in Settings
+static const char* degrees(const Pc* p, char* t, size_t n, int32_t v) {
+    if(v == NONE)
+        snprintf(t, n, "--");
+    else if(p->set[SetTemps] == 0)
+        snprintf(t, n, "%dF / %ldC", fahr(v), (long)v);
+    else if(p->set[SetTemps] == 1)
+        snprintf(t, n, "%dF", fahr(v));
+    else
+        snprintf(t, n, "%ldC", (long)v);
+    return t;
+}
+
+static bool any_bad(const Pc* p, uint8_t* count) {
+    Code codes[8];
+    *count = pc_codes(p, codes, 8);
+    for(int i = 0; i < *count; i++)
+        if(codes[i].bad) return true;
+    return false;
+}
+
+static void header(Canvas* c, const Pc* p, const char* title) {
+    canvas_draw_box(c, 0, 0, 128, 11);
+    canvas_set_color(c, ColorWhite);
+    canvas_set_font(c, FontPrimary);
+    canvas_draw_str(c, 3, 9, title);
+    // page dots
+    int shown = 0;
+    for(int i = PAGES - 1; i >= 0; i--) {
+        if(!pc_page_shown(p, i)) continue;
+        int x = 114 - 3 * shown++;
+        if(i == p->page)
+            canvas_draw_box(c, x, 4, 3, 3);
+        else
+            canvas_draw_dot(c, x + 1, 5);
+    }
+    link_draw(c, p, 120, 1);
+    // "check engine" light
+    uint8_t n;
+    bool bad = any_bad(p, &n);
+    if(n && (!bad || p->frame % 8 < 5)) {
+        sign(c, 79);
+    }
+    canvas_set_color(c, ColorBlack);
+    canvas_set_font(c, FontSecondary);
+}
+
+static void bar(Canvas* c, int x, int y, int w, int h, int32_t v, int32_t peak) {
+    canvas_draw_frame(c, x, y, w, h);
+    if(v > 0) canvas_draw_box(c, x + 1, y + 1, v * (w - 2) / 100, h - 2);
+    if(peak > 0) {
+        int px = x + (peak >= 100 ? w - 2 : 1 + peak * (w - 2) / 100);
+        canvas_draw_line(c, px, y - 1, px, y + h);
+    }
+}
+
+// Laptop graphics cards switch off when nothing needs them, and then there's no real temperature
+static const char* no_temp(const Pc* p, bool gpu) {
+    const int32_t* v = p->v;
+    return gpu && v[VGpu] == 0 && v[VGpuWatts] >= 0 && v[VGpuWatts] < 5 ? "asleep" : "no temp";
+}
+
+static void gauge(Canvas* c, const Pc* p, int cx, const char* name, float needle, int32_t use, int32_t temp, int limit) {
+    char t[40];
+    const int cy = 41, r = 26;
+    for(int i = 0; i <= 80; i++) {
+        float a = PI_F * (1 + i / 80.0f), ca = pc_sine(a + PI_F / 2), sa = pc_sine(a);
+        canvas_draw_dot(c, cx + rnd(r * ca), cy + rnd(r * sa));
+        if(i >= 68) { // red line
+            canvas_draw_dot(c, cx + rnd((r - 1) * ca), cy + rnd((r - 1) * sa));
+            canvas_draw_dot(c, cx + rnd((r - 2) * ca), cy + rnd((r - 2) * sa));
+        }
+        if(i % 8 == 0) {
+            int len = i % 40 == 0 ? 5 : 3;
+            canvas_draw_line(
+                c, cx + rnd(r * ca), cy + rnd(r * sa), cx + rnd((r - len) * ca), cy + rnd((r - len) * sa));
+        }
+    }
+    if(use != NONE) {
+        float a = PI_F * (1 + needle / 100);
+        int tx = cx + rnd((r - 6) * pc_sine(a + PI_F / 2)), ty = cy + rnd((r - 6) * pc_sine(a));
+        canvas_draw_line(c, cx, cy, tx, ty);
+        canvas_draw_line(c, cx - 1, cy, tx, ty);
+        canvas_draw_line(c, cx, cy - 1, tx, ty);
+    }
+    canvas_draw_disc(c, cx, cy, 2);
+    canvas_set_font(c, FontPrimary);
+    canvas_draw_str(c, cx - 28, 53, name);
+    right(c, cx + 29, 53, num(t, sizeof(t), use, "%"));
+    canvas_set_font(c, FontSecondary);
+    if(temp == NONE)
+        mid(c, cx, 62, no_temp(p, name[0] == 'G'));
+    else {
+        // Always in C, next to the limit picked in Settings
+        if(limit)
+            snprintf(t, sizeof(t), "%ldC/%dC", (long)temp, limit);
+        else
+            snprintf(t, sizeof(t), "%ldC", (long)temp);
+        mid(c, cx, 63, t);
+    }
+}
+
+static void page_dash(Canvas* c, const Pc* p) {
+    header(c, p, "DASHBOARD");
+    gauge(c, p, 31, "CPU", p->needle[0], p->v[VCpu], p->v[VCpuTemp], pc_limit(p, WarnCpuTemp));
+    gauge(c, p, 96, "GPU", p->needle[1], p->v[VGpu], p->v[VGpuTemp], pc_limit(p, WarnGpuTemp));
+    canvas_draw_line(c, 63, 14, 63, 62);
+}
+
+static void thermo(Canvas* c, const Pc* p, int y, const char* name, int32_t v, int32_t peak) {
+    char t[40];
+    canvas_set_font(c, FontPrimary);
+    canvas_draw_str(c, 2, y + 11, name);
+    canvas_set_font(c, FontBigNumbers);
+    if(v == NONE) {
+        canvas_set_font(c, FontSecondary);
+        bool asleep = no_temp(p, name[0] == 'G')[0] == 'a';
+        canvas_draw_str(c, 28, y + 11, asleep ? "Asleep, nothing to cool" : "This PC doesn't share it");
+        return;
+    }
+    bool cel = p->set[SetTemps] == 2;
+    snprintf(t, sizeof(t), "%ld", cel ? (long)v : (long)fahr(v));
+    canvas_draw_str(c, 27, y + 15, t);
+    int x = 29 + canvas_string_width(c, t);
+    canvas_set_font(c, FontPrimary);
+    canvas_draw_str(c, x, y + 7, cel ? "C" : "F");
+    canvas_set_font(c, FontSecondary);
+    if(p->set[SetTemps] == 0) {
+        snprintf(t, sizeof(t), "%ldC", (long)v);
+        right(c, 126, y + 7, t);
+    }
+    snprintf(t, sizeof(t), cel ? "max %ldC" : "max %ldF", cel ? (long)peak : (long)fahr(peak));
+    right(c, 126, y + 16, t);
+    // tube from 20 to 100 C
+    canvas_draw_disc(c, 5, y + 20, 3);
+    canvas_draw_rframe(c, 7, y + 17, 119, 6, 2);
+    int w = (v - 20) * 116 / 80;
+    if(w > 116) w = 116;
+    if(w > 0) canvas_draw_box(c, 8, y + 19, w, 2);
+}
+
+static void page_temps(Canvas* c, const Pc* p) {
+    header(c, p, "TEMPS");
+    thermo(c, p, 12, "CPU", p->v[VCpuTemp], p->peak[VCpuTemp]);
+    thermo(c, p, 39, "GPU", p->v[VGpuTemp], p->peak[VGpuTemp]);
+}
+
+static void page_system(Canvas* c, const Pc* p) {
+    char t[64], a[28], b[28];
+    header(c, p, "SYSTEM");
+    canvas_draw_str(c, 1, 21, "RAM");
+    bar(c, 24, 14, 50, 7, p->v[VRam], p->peak[VRam]);
+    snprintf(
+        t,
+        sizeof(t),
+        "%s/%sGB",
+        tenths(a, sizeof(a), p->v[VRamUsed]),
+        tenths(b, sizeof(b), p->v[VRamTotal]));
+    right(c, 128, 22, t);
+    canvas_draw_str(c, 1, 32, "Disk");
+    bar(c, 24, 25, 50, 7, p->v[VDiskBusy], p->peak[VDiskBusy]);
+    snprintf(t, sizeof(t), "%s busy", num(a, sizeof(a), p->v[VDiskBusy], "%"));
+    right(c, 128, 32, t);
+    canvas_draw_str(c, 1, 43, "Used");
+    bar(c, 24, 36, 50, 7, p->v[VDiskFull], NONE);
+    snprintf(t, sizeof(t), "%s of C:", num(a, sizeof(a), p->v[VDiskFull], "%"));
+    right(c, 128, 43, t);
+    canvas_draw_line(c, 0, 46, 127, 46);
+    snprintf(t, sizeof(t), "Down %s", speed(a, sizeof(a), p->v[VNetDown]));
+    canvas_draw_str(c, 1, 55, t);
+    snprintf(t, sizeof(t), "Up %s", speed(a, sizeof(a), p->v[VNetUp]));
+    canvas_draw_str(c, 1, 64, t);
+    if(p->v[VCpuMhz] != NONE) {
+        snprintf(
+            t, sizeof(t), "CPU %ld.%ldGHz", (long)(p->v[VCpuMhz] / 1000), (long)(p->v[VCpuMhz] % 1000 / 100));
+        right(c, 128, 55, t);
+    }
+    if(p->v[VGpuWatts] != NONE) {
+        snprintf(t, sizeof(t), "GPU %ldW", (long)p->v[VGpuWatts]);
+        right(c, 128, 64, t);
+    } else if(p->v[VBattery] != NONE) {
+        snprintf(t, sizeof(t), "Battery %ld%%", (long)p->v[VBattery]);
+        right(c, 128, 64, t);
+    }
+}
+
+static void page_graph(Canvas* c, const Pc* p) {
+    static const char* const names[] = {"CPU %", "GPU %", "CPU TEMP", "GPU TEMP"};
+    char t[40];
+    header(c, p, names[p->series]);
+    const int8_t* h = p->hist[p->series];
+    const int gx = 23, gy = 14, gh = 48;
+    bool temp = p->series >= 2, cel = p->set[SetTemps] == 2;
+    int lo = temp ? 20 : 0, hi = 100;
+    canvas_draw_line(c, gx - 1, gy, gx - 1, gy + gh);
+    canvas_draw_line(c, gx - 1, gy + gh, 127, gy + gh);
+    for(int x = gx + 1; x < 128; x += 4) {
+        canvas_draw_dot(c, x, gy);
+        canvas_draw_dot(c, x, gy + gh / 2);
+    }
+    int last = -1, now = NONE;
+    for(int i = 0; i < p->hist_n; i++) {
+        if(h[i] < 0) {
+            last = -1;
+            continue;
+        }
+        int v = h[i] < lo ? lo : h[i] > hi ? hi : h[i];
+        int y = gy + gh - 1 - (v - lo) * (gh - 1) / (hi - lo);
+        if(last >= 0) canvas_draw_line(c, gx + i - 1, last, gx + i, y);
+        for(int q = y + 2; q < gy + gh; q++)
+            if((q + i) % 3 == 0) canvas_draw_dot(c, gx + i, q);
+        last = y;
+        now = h[i];
+    }
+    if(last >= 0 && p->frame % 8 < 5) canvas_draw_disc(c, gx + p->hist_n - 1, last, 2);
+    canvas_draw_str(c, 1, 21, temp && !cel ? "212" : "100");
+    canvas_draw_str(c, 1, 62, !temp ? "0" : cel ? "20" : "68");
+    canvas_set_font(c, FontPrimary);
+    canvas_draw_str(c, 1, 42, num(t, sizeof(t), now == NONE || !temp || cel ? now : fahr(now), ""));
+}
+
+// Shortens text until it fits
+static void fit(Canvas* c, int x, int y, int width, const char* s) {
+    char t[32];
+    snprintf(t, sizeof(t), "%s", s);
+    for(size_t n = strlen(t); n && canvas_string_width(c, t) > width; n--) t[n - 1] = 0;
+    canvas_draw_str(c, x, y, t);
+}
+
+static const char* played(char* t, size_t n, int32_t mins) {
+    if(mins >= 60)
+        snprintf(t, n, "%ldh %ldm", (long)(mins / 60), (long)(mins % 60));
+    else
+        snprintf(t, n, "%ldm", (long)mins);
+    return t;
+}
+
+static void game_side(Canvas* c, const Pc* p, int x, const char* name, int32_t temp, int32_t use) {
+    char t[24];
+    bool cel = p->set[SetTemps] == 2;
+    canvas_draw_str(c, x, 31, name);
+    canvas_draw_str(c, x, 41, num(t, sizeof(t), use, "%"));
+    if(temp == NONE)
+        right(c, x + 60, 38, no_temp(p, name[0] == 'G'));
+    else {
+        num(t, sizeof(t), cel ? temp : fahr(temp), "");
+        canvas_set_font(c, FontBigNumbers);
+        int w = canvas_string_width(c, t);
+        canvas_draw_str(c, x + 54 - w, 40, t);
+        canvas_set_font(c, FontPrimary);
+        canvas_draw_str(c, x + 55, 32, cel ? "C" : "F");
+    }
+    canvas_set_font(c, FontSecondary);
+    bar(c, x, 44, 61, 7, use, NONE);
+}
+
+static void page_game(Canvas* c, const Pc* p) {
+    const Game* g = &p->game;
+    char t[40], a[24], b[24];
+    uint8_t sheets = recap_sheets(p), sheet = g->sheet < sheets ? g->sheet : 0;
+    bool more = !g->on && g->recap && sheets > 1;
+    header(c, p, g->on || !g->recap ? "GAME MODE" : "GG!");
+    if(more) {
+        // "1/3" in the title, and arrows to show there's more
+        canvas_set_color(c, ColorWhite);
+        snprintf(t, sizeof(t), "%d/%d", sheet + 1, sheets);
+        canvas_draw_str(c, 30, 9, t);
+        for(int i = 0; i < 3; i++) {
+            if(sheet) canvas_draw_line(c, 56 - i, 3 + i, 56 + i, 3 + i);
+            if(sheet + 1 < sheets) canvas_draw_line(c, 64 - i, 7 - i, 64 + i, 7 - i);
+        }
+        canvas_set_color(c, ColorBlack);
+        if(sheet + 1 < sheets) { // the last one is about the PC
+            trip_draw(c, p, sheet);
+            return;
+        }
+    }
+    if(g->on) {
+        played(t, sizeof(t), g->secs / 60);
+        right(c, 128, 20, t);
+        fit(c, 1, 20, 122 - canvas_string_width(c, t), g->name);
+        game_side(c, p, 1, "CPU", p->v[VCpuTemp], p->v[VCpu]);
+        game_side(c, p, 66, "GPU", p->v[VGpuTemp], p->v[VGpu]);
+        canvas_set_font(c, FontSecondary);
+        snprintf(t, sizeof(t), "RAM %s", num(a, sizeof(a), p->v[VRam], "%"));
+        canvas_draw_str(c, 1, 62, t);
+        if(p->v[VVramTotal] > 0) {
+            snprintf(t, sizeof(t), "VRAM %ld%%", (long)p->v[VVramUsed] * 100 / (long)p->v[VVramTotal]);
+            mid(c, 72, 62, t);
+        }
+        if(p->v[VGpuWatts] != NONE) right(c, 127, 62, num(t, sizeof(t), p->v[VGpuWatts], "W"));
+    } else {
+        canvas_set_font(c, FontPrimary);
+        fit(c, 1, 22, 126, g->last);
+        canvas_set_font(c, FontSecondary);
+        snprintf(t, sizeof(t), "You played for %s", played(a, sizeof(a), g->mins));
+        canvas_draw_str(c, 1, 32, t);
+        bool cel = p->set[SetTemps] == 2;
+        const char* unit = cel ? "C" : "F";
+        right(c, 86, 42, "CPU");
+        right(c, 118, 42, "GPU");
+        canvas_draw_str(c, 1, 51, "Hottest");
+        right(c, 88, 51, num(a, sizeof(a), g->cpu_temp < 0 || cel ? g->cpu_temp : fahr(g->cpu_temp), unit));
+        right(c, 120, 51, num(b, sizeof(b), g->gpu_temp < 0 || cel ? g->gpu_temp : fahr(g->gpu_temp), unit));
+        canvas_draw_str(c, 1, 61, "Average");
+        right(c, 88, 61, num(a, sizeof(a), g->cpu, "%"));
+        right(c, 120, 61, num(b, sizeof(b), g->gpu, "%"));
+    }
+}
+
+static void page_codes(Canvas* c, const Pc* p) {
+    Code codes[13];
+    char t[40];
+    uint8_t n = pc_codes(p, codes, 13);
+    header(c, p, "CODES");
+    if(!n) {
+        canvas_draw_circle(c, 64, 29, 12);
+        canvas_draw_circle(c, 64, 29, 11);
+        for(int k = 0; k < 3; k++) {
+            canvas_draw_line(c, 58, 28 + k, 62, 32 + k);
+            canvas_draw_line(c, 62, 32 + k, 70, 23 + k);
+        }
+        canvas_set_font(c, FontPrimary);
+        mid(c, 64, 53, "No codes found");
+        canvas_set_font(c, FontSecondary);
+        mid(c, 64, 62, "Your PC looks healthy");
+        return;
+    }
+    int sel = p->sel < n ? p->sel : n - 1;
+    int top = sel > 3 ? sel - 3 : 0;
+    for(int i = 0; i < 4 && top + i < n; i++) {
+        int y = 13 + i * 10;
+        const Code* k = &codes[top + i];
+        bool on = top + i == sel;
+        if(on) canvas_draw_rbox(c, 0, y, 128, 10, 1);
+        if(on) canvas_set_color(c, ColorWhite);
+        if(k->bad) {
+            canvas_draw_rbox(c, 1, y + 1, 31, 8, 1);
+            canvas_set_color(c, on ? ColorBlack : ColorWhite);
+        } else {
+            canvas_draw_rframe(c, 1, y + 1, 31, 8, 1);
+        }
+        mid(c, 16, y + 9, k->code);
+        canvas_set_color(c, on ? ColorWhite : ColorBlack);
+        canvas_draw_str(c, 35, y + 8, k->text);
+        canvas_set_color(c, ColorBlack);
+    }
+    snprintf(t, sizeof(t), "%d of %u", sel + 1, n);
+    canvas_draw_str(c, 1, 63, t);
+    ok_hint(c, 63, "fix");
+}
+
+static void job_box(Canvas* c, const Pc* p) {
+    canvas_set_color(c, ColorWhite);
+    canvas_draw_box(c, 4, 13, 120, 48);
+    canvas_set_color(c, ColorBlack);
+    canvas_draw_rframe(c, 4, 13, 120, 48, 3);
+    canvas_draw_rframe(c, 5, 14, 118, 46, 2);
+    canvas_set_font(c, FontPrimary);
+    static const char* const titles[] = {"", "Fix this?", "Asking the PC...", "Done!", "No answer"};
+    bool restart = p->fix == FixRestart, stop = p->fix == FixStop, update = p->fix == FixUpdate;
+    mid(c, 64, 27, update && p->job == JobConfirm ? "Update ready!" : titles[p->job]);
+    canvas_set_font(c, FontSecondary);
+    switch(p->job) {
+    case JobConfirm:
+        if(update) {
+            char t[32];
+            snprintf(t, sizeof(t), "Install version %s?", p->offer);
+            mid(c, 64, 38, t);
+        } else
+            mid(c, 64, 38, pc_fix_text(p->fix));
+        if(restart) mid(c, 64, 47, "Save your work first!");
+        if(restart) canvas_draw_str(c, 14, 57, "Hold");
+        ok_icon(c, 40, 53);
+        canvas_draw_str(c, 47, 57, "yes");
+        back_icon(c, 84, 53);
+        canvas_draw_str(c, 92, 57, "no");
+        break;
+    case JobSending:
+        mid(c, 64, 40, pc_fix_text(p->fix));
+        for(int i = 0; i < 3; i++)
+            if((int)(p->frame / 3 % 4) > i) canvas_draw_disc(c, 56 + i * 8, 50, 2);
+        break;
+    case JobDone:
+        mid(c, 64, 40, restart ? "Your PC is restarting" :
+                      stop    ? "The PC program stopped" :
+                      update  ? "Updating, one moment" :
+                                "Look at your PC screen");
+        break;
+    default:
+        mid(c, 64, 39, "Update PC Scanner on the");
+        mid(c, 64, 48, "PC, or try again");
+        break;
+    }
+}
+
+static void page_info(Canvas* c, const Pc* p) {
+    char t[64];
+    header(c, p, "THIS PC");
+    canvas_set_font(c, FontPrimary);
+    canvas_draw_str(c, 1, 21, p->host[0] ? p->host : "Unknown PC");
+    canvas_set_font(c, FontSecondary);
+    right(c, 128, 21, p->wireless ? "BT" : "USB");
+    canvas_draw_str(c, 1, 31, p->cpu[0] ? p->cpu : "CPU: unknown");
+    canvas_draw_str(c, 1, 40, p->gpu[0] ? p->gpu : "GPU: unknown");
+    long up = p->v[VUptime];
+    if(up >= 0) {
+        if(up >= 1440)
+            snprintf(t, sizeof(t), "On for %ldd %ldh", up / 1440, up % 1440 / 60);
+        else
+            snprintf(t, sizeof(t), "On for %ldh %ldm", up / 60, up % 60);
+        canvas_draw_str(c, 1, 49, t);
+    }
+    if(p->v[VProcs] != NONE) {
+        snprintf(t, sizeof(t), "%ld apps", (long)p->v[VProcs]);
+        right(c, 128, 49, t);
+    }
+    canvas_draw_line(c, 0, 52, 127, 52);
+    char a[24], b[24];
+    snprintf(
+        t,
+        sizeof(t),
+        "Peak %s / %s",
+        num(a, sizeof(a), p->peak[VCpu], "%"),
+        num(b, sizeof(b), p->peak[VGpu], "%"));
+    canvas_draw_str(c, 1, 62, t);
+    ok_hint(c, 63, "reset");
+}
+
+static const char* set_value(const Pc* p, int s, char* t, size_t n) {
+    static const char* const light[] = {"Always on", "Dim", "Auto off"};
+    static const char* const temps[] = {"F and C", "F", "C"};
+    static const char* const flip[] = {"Off", "5 sec", "10 sec"};
+    static const char* const speeds[] = {"Like the game", "mph", "km/h"};
+    if(s == SetTest) return "Try it";
+    uint8_t v = p->set[s];
+    if(s == SetLight) return light[v];
+    if(s == SetTemps) return temps[v];
+    if(s == SetFlip) return flip[v];
+    if(s == SetSpeed) return speeds[v];
+    if(s < SetCpuTemp || s >= SetBoot) return v ? "On" : "Off";
+    int limit = pc_limit(p, s - SetCpuTemp);
+    if(!limit) return "Off";
+    if(s <= SetGpuTemp) return degrees(p, t, n, limit);
+    snprintf(t, n, "%d%%", limit);
+    return t;
+}
+
+static void page_settings(Canvas* c, const Pc* p) {
+    static const char* const names[SetRows] = {
+        "Backlight", "Dark screen", "Temps in", "Auto-flip", "WARNINGS", "- Buzz", "- Flash", "- Message",
+        "- Red light", "- CPU temp", "- GPU temp", "- CPU use", "- GPU use", "Boot screen", "Game mode", "Speed in", "Shift light", "Test warning"};
+    char t[40];
+    header(c, p, "SETTINGS");
+    int top = p->set_sel < 2 ? 0 : p->set_sel - 2;
+    if(top > SetRows - 5) top = SetRows - 5;
+    for(int i = 0; i < 5; i++) {
+        int row = top + i, s = pc_row(row), y = 13 + i * 10;
+        const char* v = set_value(p, s, t, sizeof(t));
+        if(row == p->set_sel) {
+            canvas_draw_rbox(c, 0, y, 124, 10, 1);
+            canvas_set_color(c, ColorWhite);
+            ok_icon(c, 121 - canvas_string_width(c, v) - 8, y + 5);
+        }
+        canvas_draw_str(c, 3, y + 8, names[s]);
+        right(c, 121, y + 8, v);
+        canvas_set_color(c, ColorBlack);
+    }
+    // scroll bar
+    for(int y = 13; y < 63; y += 2) canvas_draw_dot(c, 126, y);
+    canvas_draw_box(c, 125, 13 + p->set_sel * 42 / (SetRows - 1), 3, 8);
+}
+
+static const char* after(const char* s, const char* brand) {
+    size_t n = strlen(brand);
+    return strncmp(s, brand, n) == 0 ? s + n : s;
+}
+
+static void page_boot(Canvas* c, const Pc* p) {
+    static const char* const names[] = {"Link", "PC", "CPU", "GPU", "RAM"};
+    int age = p->frame - p->boot_frame;
+    char ram[24], t[16];
+    snprintf(ram, sizeof(ram), "%s GB", tenths(t, sizeof(t), p->v[VRamTotal]));
+    const char* const values[] = {
+        p->wireless ? "Bluetooth" : "USB cable",
+        p->host,
+        after(p->cpu, "Intel Core "),
+        after(p->gpu, "NVIDIA "),
+        p->v[VRamTotal] == NONE ? "" : ram,
+    };
+    canvas_draw_box(c, 0, 0, 128, 11);
+    canvas_set_color(c, ColorWhite);
+    canvas_set_font(c, FontPrimary);
+    canvas_draw_str(c, 3, 9, "PC SCANNER");
+    canvas_set_font(c, FontSecondary);
+    right(c, 125, 9, age >= 30 ? "READY" : "v" APP_VERSION);
+    canvas_set_color(c, ColorBlack);
+    // One line every 0.6 seconds, ticked off a moment after it appears
+    for(int i = 0; i < 5 && age >= i * 6; i++) {
+        int y = 20 + i * 9;
+        bool known = values[i][0];
+        canvas_draw_str(c, 1, y, names[i]);
+        fit(c, 26, y, 86, known ? values[i] : "not found");
+        if(age < i * 6 + 3)
+            right(c, 127, y, age % 2 ? "." : "..");
+        else if(known) {
+            canvas_draw_line(c, 119, y - 4, 121, y - 2);
+            canvas_draw_line(c, 121, y - 2, 126, y - 7);
+            canvas_draw_line(c, 119, y - 3, 121, y - 1);
+            canvas_draw_line(c, 121, y - 1, 126, y - 6);
+        } else
+            right(c, 127, y, "--");
+    }
+    int w = age > 30 ? 126 : age * 126 / 30;
+    canvas_draw_frame(c, 0, 59, 128, 5);
+    if(w > 0) canvas_draw_box(c, 1, 60, w, 3);
+}
+
+static void page_warn(Canvas* c, const Pc* p) {
+    static const char* const names[WarnCount] = {
+        "CPU TOO HOT", "GPU TOO HOT", "CPU MAXED OUT", "GPU MAXED OUT"};
+    static const uint8_t source[WarnCount] = {VCpuTemp, VGpuTemp, VCpu, VGpu};
+    char t[40];
+    canvas_draw_box(c, 0, 0, 128, 11);
+    canvas_set_color(c, ColorWhite);
+    canvas_set_font(c, FontPrimary);
+    mid(c, 64, 9, p->testing ? "TEST WARNING" : "WARNING!");
+    sign(c, 8);
+    sign(c, 119);
+    canvas_set_color(c, ColorBlack);
+    int n = 0;
+    for(int w = 0; w < WarnCount; w++) n += p->warn >> w & 1;
+    bool cel = p->set[SetTemps] == 2;
+    int y = 23;
+    for(int w = 0; w < WarnCount; w++) {
+        if(!(p->warn >> w & 1)) continue;
+        int32_t v = p->v[source[w]];
+        const char* unit = w > WarnGpuTemp ? "%" : cel ? "C" : "F";
+        if(v != NONE && w <= WarnGpuTemp && !cel) v = fahr(v);
+        if(n > 1) {
+            canvas_draw_str(c, 2, y, names[w]);
+            right(c, 126, y, num(t, sizeof(t), v, unit));
+            y += 10;
+            continue;
+        }
+        mid(c, 64, 25, names[w]);
+        if(v == NONE) continue;
+        num(t, sizeof(t), v, "");
+        canvas_set_font(c, FontBigNumbers);
+        int width = canvas_string_width(c, t);
+        canvas_draw_str(c, 60 - width / 2, 47, t);
+        canvas_set_font(c, FontPrimary);
+        canvas_draw_str(c, 62 + width - width / 2, 47, unit);
+    }
+    canvas_set_font(c, FontSecondary);
+    ok_hint(c, 62, "got it");
+}
+
+static void page_quit(Canvas* c, const Pc* p) {
+    header(c, p, "QUIT");
+    canvas_draw_rframe(c, 0, 14, 128, 24, 3);
+    ok_icon(c, 12, 26);
+    canvas_draw_rframe(c, 0, 40, 128, 24, 3);
+    back_icon(c, 12, 52);
+    canvas_set_font(c, FontPrimary);
+    canvas_draw_str(c, 24, 25, "Quit both");
+    canvas_draw_str(c, 24, 51, "Quit just this app");
+    canvas_set_font(c, FontSecondary);
+    canvas_draw_str(c, 24, 35, "Flipper and PC program");
+    canvas_draw_str(c, 24, 61, "PC keeps running");
+}
+
+static void page_update(Canvas* c, const Pc* p) {
+    static const char* const titles[] = {"", "Getting the new version", "Checking it...", "Done! Restarting...", "That didn't work"};
+    const Update* u = &p->update;
+    char t[16];
+    canvas_draw_box(c, 0, 0, 128, 11);
+    canvas_set_color(c, ColorWhite);
+    canvas_set_font(c, FontPrimary);
+    canvas_draw_str(c, 3, 9, "UPDATE");
+    canvas_set_color(c, ColorBlack);
+    canvas_set_font(c, FontSecondary);
+    mid(c, 64, 22, titles[u->state]);
+    if(u->state == UpdateFailed) {
+        mid(c, 64, 36, "Nothing was changed");
+        return;
+    }
+    int percent = u->size ? u->got * 100 / u->size : 0;
+    canvas_draw_rframe(c, 8, 28, 112, 12, 3);
+    int w = percent * 108 / 100;
+    if(w > 0) canvas_draw_box(c, 10, 30, w, 8);
+    canvas_set_font(c, FontPrimary);
+    snprintf(t, sizeof(t), "%d%%", percent);
+    mid(c, 64, 52, t);
+    if(u->state == UpdateReceiving) {
+        canvas_set_font(c, FontSecondary);
+        back_icon(c, 7, 59);
+        canvas_draw_str(c, 15, 63, "cancel");
+    }
+}
+
+static void page_wait(Canvas* c, const Pc* p) {
+    canvas_draw_box(c, 0, 0, 128, 11);
+    canvas_set_color(c, ColorWhite);
+    canvas_set_font(c, FontPrimary);
+    canvas_draw_str(c, 3, 9, "PC SCANNER");
+    canvas_set_color(c, ColorBlack);
+    // plug sliding into a port
+    int s = p->frame % 24;
+    int x = s < 12 ? s : 12;
+    canvas_draw_line(c, 0, 22, 24 + x, 22);
+    canvas_draw_line(c, 0, 23, 24 + x, 23);
+    canvas_draw_rbox(c, 24 + x, 17, 22, 11, 2);
+    canvas_draw_frame(c, 46 + x, 19, 9, 7);
+    canvas_draw_rframe(c, 68, 14, 34, 17, 2);
+    canvas_draw_frame(c, 68, 18, 5, 9);
+    if(s >= 14)
+        for(int i = 0; i < 3; i++)
+            if(s >= 14 + i * 3) canvas_draw_disc(c, 82 + i * 7, 22, 2);
+    canvas_set_font(c, FontPrimary);
+    mid(c, 64, 43, p->lines ? "Lost the PC..." : "Waiting for PC...");
+    canvas_set_font(c, FontSecondary);
+    if(p->frame / 40 % 2) {
+        mid(c, 64, 53, "Bluetooth: pair with");
+        mid(c, 64, 62, "\"PC Scan\" in Windows");
+    } else {
+        mid(c, 64, 53, "Run PC Scanner on the PC.");
+        mid(c, 64, 62, "Use USB or Bluetooth");
+    }
+}
+
+void pc_draw(Canvas* c, const Pc* p) {
+    static void (*const pages[PAGES])(Canvas*, const Pc*) = {
+        page_dash, page_temps, page_system, page_graph, page_game, drive_draw, page_codes, page_info, page_settings, page_quit};
+    canvas_clear(c);
+    canvas_set_color(c, ColorBlack);
+    if(p->update.state != UpdateOff)
+        page_update(c, p);
+    else if(!p->live)
+        page_wait(c, p);
+    else if(p->booting)
+        page_boot(c, p);
+    else if(p->warn && p->set[SetMessage] && p->job == JobIdle)
+        page_warn(c, p);
+    else {
+        pages[p->page](c, p);
+        if(p->job != JobIdle) job_box(c, p);
+    }
+    if((p->set[SetDark] != 0) != (p->live && pc_flashing(p))) {
+        canvas_set_color(c, ColorXOR);
+        canvas_draw_box(c, 0, 0, 128, 64);
+        canvas_set_color(c, ColorBlack);
+    }
+}

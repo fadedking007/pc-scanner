@@ -1,0 +1,28 @@
+PC SCANNER for Flipper Zero
+===========================
+
+1. Unzip this folder first (right-click the zip, then "Extract All").
+2. Plug your Flipper into the PC with a USB cable, and close qFlipper.
+3. Double-click INSTALL.
+
+That sets up the PC program, the Flipper app and the BeamNG mod in one go,
+and skips anything you don't have.
+
+Windows may say it doesn't recognize the file, because it isn't signed.
+If you're happy to run it, click "More info", then "Run anyway".
+
+Then, on the Flipper: Apps > USB > PC Scanner
+
+WANT IT WIRELESS?
+Open PC Scanner on the Flipper and unplug it. On the PC, go to Settings >
+Bluetooth > Add device, pick "PC Scan ...", and type the code from the
+Flipper. You only do this once.
+
+BEAMNG
+Get in a car and the dashboard shows up by itself. If it doesn't, open
+BeamNG's Mods menu and turn on "pc_scanner_dash".
+
+TO REMOVE IT
+Plug in the Flipper and double-click UNINSTALL.
+
+More details are in README.md.
