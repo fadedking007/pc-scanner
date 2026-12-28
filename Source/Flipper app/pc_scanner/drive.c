@@ -390,14 +390,19 @@ bool drive_flash(const Pc* p) {
 }
 
 #define MPH5 224 // cm a second
+#define MPH20 894
 
 int drive_sign_bpm(const Pc* p) {
     const Drive* d = &p->drive;
     if(d->state != DriveOn || !d->limit || !p->set[SetLimit]) return 0;
     int32_t over = d->v[DSpeed] - d->limit;
-    if(over <= MPH5) return 0;
-    int32_t bpm = 60 + (over - MPH5) * 240 / (MPH60 - MPH5);
-    return bpm > 300 ? 300 : bpm;
+    if(over <= MPH5 || over >= MPH20) return 0;
+    return 60 + (over - MPH5) * 240 / (MPH20 - MPH5);
+}
+
+bool drive_sign_dark(const Pc* p) {
+    const Drive* d = &p->drive;
+    return d->limit && d->v[DSpeed] > d->limit + MPH5 && d->sign < 30000;
 }
 
 void drive_tick(Pc* p, uint32_t now) {
@@ -507,7 +512,7 @@ static int32_t limit_shown(const Pc* p) {
     return (shown(p, p->drive.limit) + 2) / 5 * 5;
 }
 
-// A little speed limit sign, 11 dots high. It flashes dark when going more than 5 mph over.
+// A little speed limit sign, 11 dots high. It flashes when going more than 5 mph over, and stays dark from 20.
 // Returns how wide it is.
 static int limit_draw(Canvas* c, const Pc* p, int x, int y, bool from_right) {
     int32_t limit = limit_shown(p);
@@ -520,7 +525,7 @@ static int limit_draw(Canvas* c, const Pc* p, int x, int y, bool from_right) {
     canvas_set_color(c, ColorWhite);
     canvas_draw_box(c, x, y, w, 11);
     canvas_set_color(c, ColorBlack);
-    if(drive_sign_bpm(p) && p->drive.sign < 30000) {
+    if(drive_sign_dark(p)) {
         canvas_draw_rbox(c, x, y, w, 11, 2);
         canvas_set_color(c, ColorWhite);
     } else

@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "4.8"
+#define APP_VERSION "4.9"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -375,8 +375,10 @@ int drive_pull(const Pc* p);
 int drive_bpm(const Pc* p);
 // True while the shift light is lit. It flashes, so that's half the time that drive_shift is true.
 bool drive_flash(const Pc* p);
-// Beats a minute for the speed limit sign: 0 up to 5 mph over, then 60, and 300 at 60 mph over
+// Beats a minute for the speed limit sign: 60 from 5 mph over, up to 300 at 20 mph over. After that
+// it's 0 again, because flashing all the time is only distracting: the sign just stays dark.
 int drive_sign_bpm(const Pc* p);
+bool drive_sign_dark(const Pc* p);
 // Tells the dashboard what time it is, in ms
 void drive_tick(Pc* p, uint32_t now);
 void force_line(Pc* p, const char* s);
