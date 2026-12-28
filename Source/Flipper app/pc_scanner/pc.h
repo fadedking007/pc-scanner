@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "5.2"
+#define APP_VERSION "5.3"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -123,11 +123,30 @@ typedef enum {
     UpdateFailed,
 } UpdateState;
 
+#define PARTS 20
+
+typedef struct {
+    char name[20];
+    uint32_t size; // 0 for something on the PC
+    uint16_t sum;
+} Part;
+
 typedef struct {
     UpdateState state;
     uint32_t size, got;
     uint8_t md5[16];
+    Part part[PARTS]; // what's in the new version
+    uint8_t parts;
+    uint32_t have; // which ones the PC has told about, one bit each
 } Update;
+
+// How a file in the new version compares to what's running now
+typedef enum {
+    PartDone, // not in this app: the PC has already done it
+    PartSame,
+    PartChanged,
+    PartNew,
+} PartKind;
 
 // Order of the numbers in a "D" line, from BeamNG
 typedef enum {
@@ -321,6 +340,7 @@ void pc_reset_peaks(Pc* p);
 // Takes one line from the PC, without the line ending. Returns true if it was a good reading.
 bool pc_parse(Pc* p, char* line);
 const char* pc_fix_text(Fix fix);
+PartKind part_kind(const Part* part);
 void update_line(Pc* p, char kind, const char* s);
 bool pc_read_int(const char** s, int32_t* out);
 size_t air_pack(const uint8_t* in, size_t n, uint8_t* out);

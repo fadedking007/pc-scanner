@@ -35,7 +35,7 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '5.2'
+$version = '5.3'
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
 # Only one copy at a time
@@ -346,6 +346,26 @@ function Send-Update($link, [byte[]]$bytes) {
     return 'the Flipper did not confirm it'
 }
 
+# Tells the Flipper which files are in the new version, so that it can show what changes. First come the
+# things that were just updated on this PC, which the installer left a note about.
+$partsFile = Join-Path $PSScriptRoot 'pc_scanner_parts.txt'
+$doneFile = Join-Path $PSScriptRoot 'installed.txt'
+
+function Send-Parts($link) {
+    if (-not (Test-Path -LiteralPath $partsFile)) { return }
+    $rows = @()
+    if (Test-Path -LiteralPath $doneFile) {
+        $rows += @([IO.File]::ReadAllLines($doneFile) | Where-Object { $_ -match '^[A-Za-z ]{1,19}$' } | Select-Object -First 3 | ForEach-Object { "$_,0,0" })
+        Remove-Item -LiteralPath $doneFile
+    }
+    $rows += @([IO.File]::ReadAllLines($partsFile) | Where-Object { $_ -match '^[\w.]{1,19},\d{1,6},\d{1,5}$' })
+    if ($rows.Count -gt 20) { return }
+    for ($i = 0; $i -lt $rows.Count; $i++) {
+        Send-Line $link "U,$i,$($rows.Count),$($rows[$i])"
+        Start-Sleep -Milliseconds 15   # the cable is faster than the Flipper can read
+    }
+}
+
 # Looks for a new version from Flippy Claude and sends it
 function Send-Mail($link) {
     $file = Join-Path $mailFolder 'pc_scanner.fap'
@@ -534,6 +554,7 @@ function Step-Update($link) {
     }
     if (-not $file) { return }
     if (Test-Path -LiteralPath $agreedFile) { Remove-Item -LiteralPath $agreedFile }
+    Send-Parts $link
     $answer = Send-Update $link ([IO.File]::ReadAllBytes($file))
     Write-Log "updating the Flipper app: $answer"
     if ($answer -eq 'ok') { $script:app = $null; Show-Note "Your Flipper has version $version now" }

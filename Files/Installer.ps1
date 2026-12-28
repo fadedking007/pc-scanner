@@ -44,7 +44,9 @@ function Install-Program {
     [void](New-Item -ItemType Directory -Force $program)
     Copy-Item (Join-Path $here 'PC_Scanner.ps1') $program -Force
     # The PC program uses these to keep the Flipper app up to date
-    foreach ($name in $builds.Values) { Copy-Item (Join-Path $here $name) $program -Force }
+    foreach ($name in @($builds.Values) + 'pc_scanner_parts.txt') { Copy-Item (Join-Path $here $name) $program -Force }
+    # During an update the Flipper shows what was done here too
+    if ($Update) { [IO.File]::WriteAllText((Join-Path $program 'installed.txt'), "PC program`r`n") }
     foreach ($path in Get-Shortcuts) {
         # conhost keeps this a plain hidden window, even where Windows Terminal is the default
         $s = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
@@ -308,6 +310,7 @@ function Install-Mod {
     Copy-Item (Join-Path $here 'pc_scanner_dash.zip') $mods -Force
     Say 'Added the mod' 'Green'
     $open = [bool](Get-Process 'BeamNG.drive*' -ErrorAction SilentlyContinue)
+    if ($Update) { [IO.File]::AppendAllText((Join-Path $program 'installed.txt'), "BeamNG mod`r`n") }
     Add-Result 'BeamNG mod' 'OK' $(if ($open) { 'close BeamNG and open it again' } else { 'just get in a car and drive' })
 }
 
@@ -319,7 +322,7 @@ function Remove-All {
         foreach ($f in Get-Shortcuts) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f } }
         $extra = Join-Path $program 'update'
         if (Test-Path -LiteralPath $extra) { Remove-Item -LiteralPath $extra -Recurse -Force }
-        foreach ($n in @('PC_Scanner.ps1', 'PC_Scanner_log.txt', 'link.txt', 'updating.txt', 'no_update_checks.txt') + $builds.Values) {
+        foreach ($n in @('PC_Scanner.ps1', 'PC_Scanner_log.txt', 'link.txt', 'updating.txt', 'no_update_checks.txt', 'installed.txt', 'pc_scanner_parts.txt') + $builds.Values) {
             $f = Join-Path $program $n
             if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f }
         }

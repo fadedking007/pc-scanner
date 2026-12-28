@@ -48,4 +48,15 @@ Try-It 'an even newer one came out in the meantime' '5.3' 1 '5.3' 0
 Try-It 'GitHub still hands out the old file at first' '5.3' 3 '5.3' 2
 Try-It 'a file that never matches is refused' '5.3' 99 'refused' 3
 Remove-Item -LiteralPath $zip
+
+# The list of files for the update screen
+$a = $code.IndexOf('function Send-Parts('); $b = $code.IndexOf('# Looks for a new version from Flippy', $a)
+. ([scriptblock]::Create($code.Substring($a, $b - $a)))
+function Send-Line($link, $body) { $script:lines += $body }
+$partsFile = Join-Path $PSScriptRoot '../Files/pc_scanner_parts.txt'; $doneFile = Join-Path ([IO.Path]::GetTempPath()) 'pcs_installed.txt'
+[IO.File]::WriteAllText($doneFile, "PC program`r`nBeamNG mod`r`n"); $script:lines = @(); Send-Parts 1; $n = $script:lines.Count
+$ok = $n -gt 8 -and $n -le 20 -and $script:lines[0] -eq "U,0,$n,PC program,0,0" -and $script:lines[1] -eq "U,1,$n,BeamNG mod,0,0" -and @($script:lines -match '^U,\d+,\d+,(?:[\w.]+,\d+,\d+|PC program,0,0|BeamNG mod,0,0)$').Count -eq $n -and -not (Test-Path -LiteralPath $doneFile)
+"{0}: the list of files goes along -> {1} lines" -f $(if ($ok) { 'ok  ' } else { $bad++; 'FAIL' }), $n
+$script:lines = @(); Send-Parts 1; $ok = $script:lines.Count -eq $n - 2
+"{0}: what was done on the PC is only told once -> {1} lines" -f $(if ($ok) { 'ok  ' } else { $bad++; 'FAIL' }), $script:lines.Count
 if ($bad) { exit 1 }

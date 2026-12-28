@@ -2,6 +2,7 @@
 #include "pc.h"
 #include <stdlib.h>
 #include <string.h>
+#include "parts.h"
 
 static int digit64(char c) {
     if(c >= 'A' && c <= 'Z') return c - 'A';
@@ -38,10 +39,42 @@ int update_decode(const char* s, uint8_t* out, int max) {
     return n;
 }
 
+PartKind part_kind(const Part* part) {
+    if(!part->size) return PartDone;
+    for(size_t i = 0; i < sizeof(own_parts) / sizeof(own_parts[0]); i++) {
+        if(strcmp(own_parts[i].name, part->name) != 0) continue;
+        return own_parts[i].sum == part->sum && own_parts[i].size == part->size ? PartSame : PartChanged;
+    }
+    return PartNew;
+}
+
+// "U,place,total,name,size,sum" comes before the update and is one of the files in it
+static void part_line(Update* u, const char* s) {
+    int32_t at, total, size, sum;
+    if(!pc_read_int(&s, &at) || *s++ != ',' || !pc_read_int(&s, &total) || *s++ != ',') return;
+    const char* comma = strchr(s, ',');
+    if(!comma || comma == s || comma - s >= (int)sizeof(u->part[0].name)) return;
+    const char* rest = comma + 1;
+    if(!pc_read_int(&rest, &size) || *rest++ != ',' || !pc_read_int(&rest, &sum) || *rest) return;
+    if(total < 1 || total > PARTS || at < 0 || at >= total || size < 0 || sum < 0 || sum > 65535) return;
+    if(!at || total != u->parts) {
+        u->parts = total;
+        u->have = 0;
+    }
+    Part* part = &u->part[at];
+    memset(part->name, 0, sizeof(part->name));
+    memcpy(part->name, s, comma - s);
+    part->size = size;
+    part->sum = sum;
+    u->have |= 1UL << at;
+}
+
 // "W,size,md5" starts, "F,position,data" is a piece, "E,1" ends
 void update_line(Pc* p, char kind, const char* s) {
     Update* u = &p->update;
-    if(kind == 'W') {
+    if(kind == 'U') {
+        if(u->state == UpdateOff) part_line(u, s);
+    } else if(kind == 'W') {
         char* end;
         unsigned long size = strtoul(s, &end, 10);
         if(u->state == UpdateReceiving) update_io_cancel(p->io);

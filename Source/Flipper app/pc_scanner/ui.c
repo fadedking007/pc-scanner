@@ -707,7 +707,7 @@ static void page_quit(Canvas* c, const Pc* p) {
     canvas_draw_str(c, 24, 61, "PC keeps running");
 }
 
-static void page_update(Canvas* c, const Pc* p) {
+static void page_update_plain(Canvas* c, const Pc* p) {
     static const char* const titles[] = {"", "Getting the new version", "Checking it...", "Done! Restarting...", "That didn't work"};
     const Update* u = &p->update;
     char t[16];
@@ -733,6 +733,73 @@ static void page_update(Canvas* c, const Pc* p) {
         canvas_set_font(c, FontSecondary);
         back_icon(c, 7, 59);
         canvas_draw_str(c, 15, 63, "cancel");
+    }
+}
+
+// Like an installer on a PC: the files go by with what happens to them
+static void page_update(Canvas* c, const Pc* p) {
+    static const char* const what[] = {"done", "same", "updated", "new"};
+    const Update* u = &p->update;
+    // An older PC program doesn't send the list
+    if(u->state == UpdateFailed || !u->parts || u->have != (1UL << u->parts) - 1) {
+        page_update_plain(c, p);
+        return;
+    }
+    char t[32];
+    uint32_t total = 0, before = 0, got = 0;
+    for(int i = 0; i < u->parts; i++) total += u->part[i].size;
+    if(u->size) got = (uint64_t)u->got * total / u->size;
+    bool all = u->state != UpdateReceiving;
+    int now = u->parts; // the file it's at
+    for(int i = 0; !all && i < u->parts; i++) {
+        if(got < before + u->part[i].size) {
+            now = i;
+            break;
+        }
+        before += u->part[i].size;
+    }
+    // After the files come the last steps, which really happen in this order
+    static const char* const steps[] = {"Checking the copy", "Keeping the old one", "Putting in the new one"};
+    int rows = u->parts + 3, at = u->state == UpdateDone ? rows : now;
+    canvas_draw_box(c, 0, 0, 128, 11);
+    canvas_set_color(c, ColorWhite);
+    canvas_set_font(c, FontPrimary);
+    canvas_draw_str(c, 3, 9, u->state == UpdateDone ? "ALL DONE!" : "INSTALLING");
+    snprintf(t, sizeof(t), "%d%%", u->size ? (int)(u->got * 100 / u->size) : 0);
+    right(c, 125, 9, t);
+    canvas_set_color(c, ColorBlack);
+    canvas_set_font(c, FontSecondary);
+    int top = at > 3 ? at - 3 : 0;
+    if(top > rows - 4) top = rows - 4;
+    for(int i = 0; i < 4 && top + i <= at && top + i < rows; i++) {
+        int row = top + i, y = 21 + i * 9;
+        const char* name = row < u->parts ? u->part[row].name : steps[row - u->parts];
+        if(row < at) { // a check mark
+            canvas_draw_line(c, 1, y - 3, 3, y - 1);
+            canvas_draw_line(c, 3, y - 1, 7, y - 5);
+        } else if(p->frame % 6 < 4) { // an arrow at the one it's working on
+            for(int k = 0; k < 3; k++) canvas_draw_line(c, 2 + k, y - 5 + k, 2 + k, y - 1 - k);
+        }
+        canvas_draw_str(c, 11, y, name);
+        if(row >= u->parts) continue;
+        if(row < at) {
+            right(c, 127, y, what[part_kind(&u->part[row])]);
+        } else {
+            snprintf(t, sizeof(t), "%d%%", (int)((got - before) * 100 / u->part[row].size));
+            right(c, 127, y, t);
+        }
+    }
+    canvas_draw_frame(c, 0, 50, 128, 5);
+    canvas_draw_box(c, 1, 51, u->size ? u->got * 126 / u->size : 0, 3);
+    if(u->state == UpdateReceiving) {
+        back_icon(c, 4, 59);
+        canvas_draw_str(c, 12, 63, "cancel");
+    }
+    if(u->state == UpdateDone)
+        mid(c, 64, 62, "Restarting...");
+    else {
+        snprintf(t, sizeof(t), "%lu of %lu KB", (unsigned long)(u->got / 1024), (unsigned long)(u->size / 1024));
+        right(c, 127, 63, t);
     }
 }
 

@@ -186,6 +186,7 @@ bool pc_parse(Pc* p, char* line) {
     case 'B':
         air_line(p, line[0], s);
         return false;
+    case 'U':
     case 'W':
     case 'F':
     case 'E':

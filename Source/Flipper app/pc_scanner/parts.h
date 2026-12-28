@@ -1,0 +1,17 @@
+// Made by a script for every version: the files in this app, how big they are and a short checksum.
+// During an update this is compared with the new list, to show what changes.
+#pragma once
+static const Part own_parts[] = {
+    {"air.c", 2418, 19764},
+    {"ble_serial.c", 4427, 5078},
+    {"ble_serial.h", 1856, 45931},
+    {"drive.c", 39793, 56887},
+    {"icon.png", 93, 24812},
+    {"map.c", 6457, 58150},
+    {"pc.c", 15768, 1694},
+    {"pc.h", 14694, 39499},
+    {"pc_scanner.c", 28165, 62432},
+    {"saver.c", 8989, 49821},
+    {"ui.c", 34060, 28362},
+    {"update.c", 3972, 47983},
+};
