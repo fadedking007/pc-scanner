@@ -5,6 +5,7 @@
 void pc_init(Pc* p) {
     memset(p, 0, sizeof(*p));
     for(int i = 0; i < VCount; i++) p->v[i] = p->peak[i] = NONE;
+    p->battery = NONE;
     pc_defaults(p);
 }
 
@@ -213,8 +214,8 @@ bool pc_parse(Pc* p, char* line) {
     return true;
 }
 
-static const uint8_t set_default[SetCount] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 3, 3, 3, 3, 1, 1, 0, 1, 2};
-static const uint8_t set_choices[SetCount] = {3, 2, 3, 3, 2, 2, 2, 2, 2, 6, 6, 5, 5, 2, 2, 3, 2, 4};
+static const uint8_t set_default[SetCount] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 3, 3, 3, 3, 1, 1, 0, 1, 2, 1};
+static const uint8_t set_choices[SetCount] = {3, 2, 3, 3, 2, 2, 2, 2, 2, 6, 6, 5, 5, 2, 2, 3, 2, 4, 2};
 
 void pc_defaults(Pc* p) {
     memcpy(p->set, set_default, sizeof(p->set));
@@ -235,7 +236,7 @@ static void warn_reset(Pc* p) {
 
 Setting pc_row(uint8_t row) {
     static const uint8_t rows[SetRows] = {
-        SetLight, SetDark, SetTemps, SetFlip, SetBoot, SetGame, SetSpeed, SetShift, SetReturn, SetWarn, SetBuzz, SetFlash, SetMessage,
+        SetLight, SetDark, SetTemps, SetFlip, SetBoot, SetGame, SetSpeed, SetShift, SetReturn, SetLow, SetWarn, SetBuzz, SetFlash, SetMessage,
         SetRed, SetCpuTemp, SetGpuTemp, SetCpuUse, SetGpuUse, SetTest};
     return rows[row < SetRows ? row : 0];
 }
@@ -243,6 +244,23 @@ Setting pc_row(uint8_t row) {
 bool pc_page_shown(const Pc* p, uint8_t page) {
     if(page == PAGE_GAME) return p->game.on || p->game.recap;
     return page != PAGE_DRIVE || p->drive.state != DriveClosed;
+}
+
+void pc_battery(Pc* p, int percent, bool plugged) {
+    if(plugged || percent < 0 || percent > 100) {
+        p->battery = NONE;
+        p->low_step = 0;
+        p->low_show = false;
+        return;
+    }
+    p->battery = percent;
+    if(percent > 12) p->low_step = 0; // a little above 10, so it can't go back and forth
+    uint8_t step = percent <= 5 ? 2 : percent <= 10 ? 1 : 0;
+    if(step <= p->low_step) return;
+    p->low_step = step;
+    if(!p->set[SetLow]) return;
+    p->low_show = p->low_ping = true;
+    p->low_frame = p->frame;
 }
 
 // Never in the middle of a game, a warning or anything else

@@ -107,6 +107,8 @@ static bool any_bad(const Pc* p, uint8_t* count) {
 }
 
 static void header(Canvas* c, const Pc* p, const char* title) {
+    // The % needs some room
+    bool cell = p->battery != NONE;
     canvas_draw_box(c, 0, 0, 128, 11);
     canvas_set_color(c, ColorWhite);
     canvas_set_font(c, FontPrimary);
@@ -115,18 +117,19 @@ static void header(Canvas* c, const Pc* p, const char* title) {
     int shown = 0;
     for(int i = PAGES - 1; i >= 0; i--) {
         if(!pc_page_shown(p, i)) continue;
-        int x = 114 - 3 * shown++;
+        int x = (cell ? 92 : 114) - 3 * shown++;
         if(i == p->page)
             canvas_draw_box(c, x, 4, 3, 3);
         else
             canvas_draw_dot(c, x + 1, 5);
     }
     link_draw(c, p, 120, 1);
+    battery_draw(c, p, 118, 9);
     // "check engine" light
     uint8_t n;
     bool bad = any_bad(p, &n);
     if(n && (!bad || p->frame % 8 < 5)) {
-        sign(c, 79);
+        sign(c, cell ? 61 : 79);
     }
     canvas_set_color(c, ColorBlack);
     canvas_set_font(c, FontSecondary);
@@ -188,7 +191,7 @@ static void gauge(Canvas* c, const Pc* p, int cx, const char* name, float needle
 }
 
 static void page_dash(Canvas* c, const Pc* p) {
-    header(c, p, "DASHBOARD");
+    header(c, p, p->battery == NONE ? "DASHBOARD" : "DASH");
     gauge(c, p, 31, "CPU", p->needle[0], p->v[VCpu], p->v[VCpuTemp], pc_limit(p, WarnCpuTemp));
     gauge(c, p, 96, "GPU", p->needle[1], p->v[VGpu], p->v[VGpuTemp], pc_limit(p, WarnGpuTemp));
     canvas_draw_line(c, 63, 14, 63, 62);
@@ -346,15 +349,15 @@ static void page_game(Canvas* c, const Pc* p) {
     char t[40], a[24], b[24];
     uint8_t sheets = recap_sheets(p), sheet = g->sheet < sheets ? g->sheet : 0;
     bool more = !g->on && g->recap && sheets > 1;
-    header(c, p, g->on || !g->recap ? "GAME MODE" : "GG!");
+    header(c, p, g->on || !g->recap ? (p->battery == NONE ? "GAME MODE" : "GAMING") : "GG!");
     if(more) {
         // "1/3" in the title, and arrows to show there's more
         canvas_set_color(c, ColorWhite);
         snprintf(t, sizeof(t), "%d/%d", sheet + 1, sheets);
-        canvas_draw_str(c, 30, 9, t);
+        canvas_draw_str(c, 26, 9, t);
         for(int i = 0; i < 3; i++) {
-            if(sheet) canvas_draw_line(c, 56 - i, 3 + i, 56 + i, 3 + i);
-            if(sheet + 1 < sheets) canvas_draw_line(c, 64 - i, 7 - i, 64 + i, 7 - i);
+            if(sheet) canvas_draw_line(c, 46 - i, 3 + i, 46 + i, 3 + i);
+            if(sheet + 1 < sheets) canvas_draw_line(c, 53 - i, 7 - i, 53 + i, 7 - i);
         }
         canvas_set_color(c, ColorBlack);
         if(sheet + 1 < sheets) { // the last one is about the PC
@@ -548,7 +551,7 @@ static const char* set_value(const Pc* p, int s, char* t, size_t n) {
 static void page_settings(Canvas* c, const Pc* p) {
     static const char* const names[SetRows] = {
         "Backlight", "Dark screen", "Temps in", "Auto-flip", "WARNINGS", "- Buzz", "- Flash", "- Message",
-        "- Red light", "- CPU temp", "- GPU temp", "- CPU use", "- GPU use", "Boot screen", "Game mode", "Speed in", "Shift light", "Codes return", "Test warning"};
+        "- Red light", "- CPU temp", "- GPU temp", "- CPU use", "- GPU use", "Boot screen", "Game mode", "Speed in", "Shift light", "Codes return", "Low battery", "Test warning"};
     char t[40];
     header(c, p, "SETTINGS");
     int top = p->set_sel < 2 ? 0 : p->set_sel - 2;
@@ -703,6 +706,7 @@ static void page_wait(Canvas* c, const Pc* p) {
     canvas_set_color(c, ColorWhite);
     canvas_set_font(c, FontPrimary);
     canvas_draw_str(c, 3, 9, "PC SCANNER");
+    battery_draw(c, p, 126, 9);
     canvas_set_color(c, ColorBlack);
     // plug sliding into a port
     int s = p->frame % 24;
@@ -728,6 +732,29 @@ static void page_wait(Canvas* c, const Pc* p) {
     }
 }
 
+static void page_low(Canvas* c, const Pc* p) {
+    char t[16];
+    canvas_draw_box(c, 0, 0, 128, 11);
+    canvas_set_color(c, ColorWhite);
+    canvas_set_font(c, FontPrimary);
+    mid(c, 64, 9, "FLIPPER BATTERY");
+    canvas_set_color(c, ColorBlack);
+    // a nearly empty battery
+    canvas_draw_rframe(c, 14, 19, 44, 22, 3);
+    canvas_draw_rframe(c, 15, 20, 42, 20, 2);
+    canvas_draw_box(c, 58, 25, 4, 10);
+    if(p->frame % 10 < 7) canvas_draw_box(c, 18, 23, p->battery > 5 ? 5 : 3, 14);
+    snprintf(t, sizeof(t), "%d", p->battery);
+    canvas_set_font(c, FontBigNumbers);
+    canvas_draw_str(c, 72, 38, t);
+    int w = canvas_string_width(c, t);
+    canvas_set_font(c, FontPrimary);
+    canvas_draw_str(c, 74 + w, 38, "%");
+    canvas_set_font(c, FontSecondary);
+    canvas_draw_str(c, 2, 53, p->battery > 5 ? "Plug it in soon" : "Plug it in now!");
+    ok_hint(c, 62, "got it");
+}
+
 void pc_draw(Canvas* c, const Pc* p) {
     static void (*const pages[PAGES])(Canvas*, const Pc*) = {
         page_dash, page_temps, page_system, page_graph, page_game, drive_draw, page_codes, page_info, page_settings, page_quit};
@@ -735,6 +762,8 @@ void pc_draw(Canvas* c, const Pc* p) {
     canvas_set_color(c, ColorBlack);
     if(p->update.state != UpdateOff)
         page_update(c, p);
+    else if(p->low_show)
+        page_low(c, p);
     else if(!p->live)
         page_wait(c, p);
     else if(p->booting)

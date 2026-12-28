@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "3.2"
+#define APP_VERSION "3.3"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -85,6 +85,7 @@ typedef enum {
     SetSpeed,
     SetShift,
     SetReturn, // how long a cleared code stays away
+    SetLow, // warn when the Flipper's own battery is low
     SetCount,
     SetTest = SetCount, // a button at the end of the list, not a setting
     SetRows,
@@ -206,6 +207,10 @@ typedef struct {
     Game game;
     Trip trip;
     Update update;
+    int8_t battery; // % left in the Flipper, or NONE while it's plugged in
+    uint8_t low_step; // 1 once warned at 10%, 2 at 5%
+    bool low_show, low_ping;
+    uint32_t low_frame;
     char offer[10]; // the new version
     bool offered; // ask about it as soon as nothing else is going on
     void* io; // the open file, for the functions below
@@ -300,6 +305,10 @@ void game_leave(Pc* p);
 // recap after it, and the BeamNG page only while BeamNG is open.
 void pc_turn(Pc* p, int way);
 void pc_offer(Pc* p);
+// Call now and then with how full the Flipper is
+void pc_battery(Pc* p, int percent, bool plugged);
+// Writes the % if it's running on battery, ending at x. Returns how wide it is.
+int battery_draw(Canvas* c, const Pc* p, int x, int y);
 bool pc_page_shown(const Pc* p, uint8_t page);
 uint8_t recap_sheets(const Pc* p);
 void trip_draw(Canvas* c, const Pc* p, uint8_t sheet);

@@ -304,6 +304,15 @@ void link_draw(Canvas* c, const Pc* p, int x, int y) {
         icon(c, x, y, &icon_usb);
 }
 
+int battery_draw(Canvas* c, const Pc* p, int x, int y) {
+    if(p->battery == NONE) return 0;
+    char s[8];
+    snprintf(s, sizeof(s), "%d%%", p->battery);
+    canvas_set_font(c, FontSecondary);
+    canvas_draw_str_aligned(c, x, y, AlignRight, AlignBottom, s);
+    return canvas_string_width(c, s);
+}
+
 // All the lights that are on, side by side
 static void lamps(Canvas* c, const Pc* p, int x, int y) {
     const Drive* d = &p->drive;
@@ -329,7 +338,7 @@ static void lamps(Canvas* c, const Pc* p, int x, int y) {
     for(size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++) {
         if(!all[i].on) continue;
         int w = all[i].icon ? all[i].icon->w : canvas_string_width(c, all[i].name);
-        if(x + w > 121) return; // full
+        if(x + w > (p->battery == NONE ? 121 : 97)) return; // full
         if(all[i].icon) {
             icon(c, x, y, all[i].icon);
         } else {
@@ -419,13 +428,13 @@ static void shift_title(Canvas* c, const Pc* p) {
     canvas_set_font(c, FontSecondary);
 }
 
-static void title(Canvas* c, const char* s) {
+static void title(Canvas* c, const Pc* p, const char* s) {
     canvas_draw_box(c, 0, 0, 128, 11);
     canvas_set_color(c, ColorWhite);
     canvas_set_font(c, FontPrimary);
     char t[24]; // long car names stop before the corner
     snprintf(t, sizeof(t), "%s", s);
-    for(size_t n = strlen(t); n && canvas_string_width(c, t) > 112; n--) t[n - 1] = 0;
+    for(size_t n = strlen(t); n && canvas_string_width(c, t) > (p->battery == NONE ? 112 : 90); n--) t[n - 1] = 0;
     canvas_draw_str(c, 3, 9, t);
     canvas_set_color(c, ColorBlack);
     canvas_set_font(c, FontSecondary);
@@ -435,7 +444,7 @@ static void view_car(Canvas* c, const Pc* p) {
     const Drive* d = &p->drive;
     char s[32];
     bool cel = p->set[SetTemps] == 2;
-    title(c, d->car[0] ? d->car : "MY CAR");
+    title(c, p, d->car[0] ? d->car : "MY CAR");
     bar(c, 14, "Gas", d->v[DGas]);
     bar(c, 23, "Brake", d->v[DBrake]);
     bar(c, 32, "Clutch", d->v[DClutch]);
@@ -469,7 +478,7 @@ static void view_codes(Canvas* c, const Pc* p) {
     };
     const Drive* d = &p->drive;
     char s[32];
-    title(c, "CAR CODES");
+    title(c, p, "CAR CODES");
     int n = 0;
     for(size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++) {
         if(!(drive_codes(p) >> i & 1)) continue;
@@ -479,9 +488,9 @@ static void view_codes(Canvas* c, const Pc* p) {
         canvas_draw_str(c, 35, y + 8, all[i].text);
     }
     if(n) {
-        snprintf(s, sizeof(s), n > 4 ? "%d (+%d)" : "%d", n, n - 4);
+        snprintf(s, sizeof(s), n > 4 && p->battery == NONE ? "%d (+%d)" : "%d", n, n - 4);
         canvas_set_color(c, ColorWhite);
-        right(c, 115, 9, s);
+        right(c, p->battery == NONE ? 115 : 87, 9, s);
         canvas_set_color(c, ColorBlack);
         right(c, 126, 62, "Hold OK to clear");
         return;
@@ -509,7 +518,7 @@ static const char* seconds(char* s, size_t n, uint32_t ms) {
 static void view_best(Canvas* c, const Pc* p) {
     const Drive* d = &p->drive;
     char s[32];
-    title(c, "RACE TIMER");
+    title(c, p, "RACE TIMER");
     right(c, 88, 21, "last");
     right(c, 127, 21, "best");
     canvas_draw_str(c, 1, 31, metric(p) ? "0-100" : "0-60 mph");
@@ -600,11 +609,16 @@ void drive_draw(Canvas* c, const Pc* p) {
         // The title bar has room in the corner, unless the shift light is on. The gauges have a gap.
         if(d->view > 1) {
             canvas_set_color(c, ColorWhite);
-            if(!drive_shift(p)) link_draw(c, p, 119, 1);
+            if(!drive_shift(p)) {
+                link_draw(c, p, 119, 1);
+                battery_draw(c, p, 117, 9);
+            }
             canvas_set_color(c, ColorBlack);
             shift_title(c, p);
-        } else
+        } else {
             link_draw(c, p, d->view ? 119 : 29, d->view ? 54 : 16);
+            if(d->view || !drive_shift(p)) battery_draw(c, p, d->view ? 89 : 120, d->view ? 62 : 63);
+        }
         if(d->state == DriveOn) return;
         canvas_set_color(c, ColorWhite);
         canvas_draw_box(c, 34, 23, 60, 17);
@@ -614,7 +628,7 @@ void drive_draw(Canvas* c, const Pc* p) {
         mid(c, 64, 35, "PAUSED");
         return;
     }
-    title(c, "BEAMNG");
+    title(c, p, "BEAMNG");
     canvas_set_font(c, FontPrimary);
     if(d->state == DriveBusy) {
         mid(c, 64, 27, "Something's in the way");

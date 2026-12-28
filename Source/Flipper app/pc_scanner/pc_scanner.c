@@ -6,6 +6,7 @@
 #include <furi.h>
 #include <furi_hal_bt.h>
 #include <furi_hal_info.h>
+#include <furi_hal_power.h>
 #include <furi_hal_random.h>
 #include <furi_hal_rtc.h>
 #include <furi_hal_usb.h>
@@ -29,10 +30,11 @@
 #define OLD_FILE APP_DATA_PATH("previous.fap")
 #define SETTINGS_PATH APP_DATA_PATH("settings.bin")
 #define SETTINGS_MAGIC 0x5C
-#define SETTINGS_VERSION 4
+#define SETTINGS_VERSION 5
 #define SETTINGS_V1_SIZE 13 // before the start-up screen was added
 #define SETTINGS_V2_SIZE 14 // before game mode was added
 #define SETTINGS_V3_SIZE 17 // before codes could be cleared
+#define SETTINGS_V4_SIZE 18 // before the battery warning
 #define CLEARED_PATH APP_DATA_PATH("cleared.bin")
 
 static const NotificationMessage message_dim_on = {
@@ -199,6 +201,10 @@ static bool handle_key(Pc* p, const InputEvent* e) {
         }
         return true;
     }
+    if(p->low_show) {
+        if(e->type == InputTypeShort) p->low_show = false;
+        return true;
+    }
     if(p->live && p->booting) { // any button skips it
         if(e->type == InputTypeShort) pc_boot_end(p);
         return true;
@@ -335,6 +341,7 @@ int32_t pc_scanner_app(void* arg) {
     memcpy(saved, app->pc.set, sizeof(saved));
     if((saved_struct_load(
             SETTINGS_PATH, saved, sizeof(saved), SETTINGS_MAGIC, SETTINGS_VERSION) ||
+        saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V4_SIZE, SETTINGS_MAGIC, 4) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V3_SIZE, SETTINGS_MAGIC, 3) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V2_SIZE, SETTINGS_MAGIC, 2) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V1_SIZE, SETTINGS_MAGIC, 1)) &&
@@ -402,7 +409,7 @@ int32_t pc_scanner_app(void* arg) {
     bool running = true, was_red = false;
     uint8_t buzzes = 0;
     uint32_t warned = 0;
-    uint32_t last_good = 0, last_drive = 0;
+    uint32_t last_good = 0, last_drive = 0, last_battery = 0;
     while(running) {
         InputEvent e;
         bool watched = last_ask && furi_get_tick() - last_ask < 2000;
@@ -416,8 +423,19 @@ int32_t pc_scanner_app(void* arg) {
         bool step = now - last_step >= FRAME_MS - 10;
         if(step) last_step = now;
 
+        // The Flipper's own battery, every five seconds
+        bool weigh = !last_battery || now - last_battery > 5000;
+        int percent = 0;
+        bool plugged = false;
+        if(weigh) {
+            last_battery = now ? now : 1;
+            percent = furi_hal_power_get_pct();
+            plugged = furi_hal_power_is_charging() || furi_hal_power_get_usb_voltage() > 4.0f;
+        }
+
         furi_mutex_acquire(app->mutex, FuriWaitForever);
         Pc* p = &app->pc;
+        if(weigh) pc_battery(p, percent, plugged);
         if(step) p->now = furi_hal_rtc_get_timestamp();
         if(got_key) running = handle_key(p, &e);
         uint32_t valid = p->valid, drives = p->drive.count;
@@ -501,8 +519,10 @@ int32_t pc_scanner_app(void* arg) {
         bool buzz = pulse && p->set[SetBuzz];
         if(pulse) buzzes++;
         bool red = (warning && p->set[SetRed]) || (p->live && drive_shift(p));
-        bool ping = p->game.ping && p->live;
-        if(ping) p->game.ping = false;
+        // The battery message goes away by itself, so it can't cover the dashboard for long
+        if(p->low_show && p->frame - p->low_frame > 80) p->low_show = false;
+        bool ping = (p->game.ping && p->live) || p->low_ping;
+        if(ping) p->game.ping = p->low_ping = false;
         uint8_t want_light = p->set[SetLight];
         // Either "nothing to do" or a request like "DO,2,1234*5C"
         char reply[64];
