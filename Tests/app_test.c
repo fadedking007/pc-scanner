@@ -118,7 +118,8 @@ int main(int ac,char**av){if(ac>1)return serve();u8g2_SetupDisplay(&u,cb,cb,cb,c
  for(int k=0;k<6;k++){int32_t v=k==4?6000:300;char b[120];for(int i=0;i<45;i++){t+=33;v+=acc[k]*33/1000;sprintf(b,"D,%u,0,3,%d,5200,0,90,60,95,0,%d,0,0",(unsigned)t,(int)v,k==5?10:100);feed(&a,b);if(i>25)CK(drive_pull(&a)==want[k]);
    if(k<4&&i>38){a.drive.view=i&1;char n[12];sprintf(n,"q%d%d.pbm",k,i-39);shot(&a,n);}}}
  a.drive.push=2000;a.drive.v[DGas]=100;CK(drive_pull(&a)==3);a.drive.state=DriveQuiet;CK(!drive_pull(&a));a.drive.state=DriveOn;a.set[SetShake]=0;CK(!drive_pull(&a));a.set[SetShake]=1;
- for(int n=0;n<300;n++){a.drive.count=n;a.drive.v[DRpm]=n%3?7900:0;a.drive.v[DSpeed]=12000;a.battery=n&1?90:NONE;a.drive.view=n&1;shot(&a,"qz.pbm");}
+ for(int n=0;n<300;n++){a.drive.count=n;a.drive.shakes=n;a.drive.v[DRpm]=n%3?7900:0;a.drive.v[DSpeed]=12000;a.battery=n&1?90:NONE;a.drive.view=n&1;shot(&a,"qz.pbm");}
+ a.drive.v[DRpm]=5200;a.battery=NONE;for(int v=0;v<2;v++)for(int g=0;g<3;g++){a.drive.push=g==2?900:g?600:400;a.drive.view=v;int same=0;static unsigned char old[1024];for(int n=0;n<60;n++){a.drive.shakes=n;shot(&a,"qf.pbm");unsigned char now[1400];FILE*f=fopen("qf.pbm","rb");int k=fread(now,1,sizeof now,f);fclose(f);if(n&&!memcmp(old,now+k-1024,1024))same++;memcpy(old,now+k-1024,1024);}CK(!same);}
  feed(&a,"D,999999,0,3,5,900,0,90,60,95,0,100,0,0");feed(&a,"D,1000200,0,3,60000,900,0,90,60,95,0,100,0,0");CK(!a.drive.push);a.page=PAGE_SETTINGS;a.set_sel=8;shot(&a,"qs.pbm");}
  drives();
  srand(1);Pc z;pc_init(&z);for(int n=0;n<400000;n++){char l[161];int m=rand()%160;for(int i=0;i<m;i++)l[i]="0123456789,-*SHCGAF\x80 WE=+ZB"[rand()%28];l[m]=0;if(rand()%2&&m>6){l[0]="SHCGWFEZBDNMRITKL"[rand()%17];l[1]=',';unsigned char x=0;for(int i=0;i<m-3;i++){if(l[i]=='*')l[i]='1';x^=l[i];}sprintf(l+m-3,"*%02X",x);}pc_parse(&z,l);

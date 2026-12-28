@@ -417,11 +417,12 @@ int32_t pc_scanner_app(void* arg) {
     bool running = true, was_red = false;
     uint8_t buzzes = 0;
     uint32_t warned = 0;
-    uint32_t last_good = 0, last_drive = 0, last_battery = 0;
+    uint32_t last_good = 0, last_drive = 0, last_battery = 0, last_shake = 0;
     while(running) {
         InputEvent e;
         bool watched = last_ask && furi_get_tick() - last_ask < 2000;
         uint32_t wait = app->pc.update.state == UpdateReceiving ? 20 :
+                        drive_pull(&app->pc)                    ? 10 :
                         app->pc.drive.state == DriveOn          ? 15 :
                         watched                                 ? 8 :
                                                                   FRAME_MS;
@@ -468,6 +469,12 @@ int32_t pc_scanner_app(void* arg) {
         if(reading) p->wireless = !usb_reading;
         bool drove = p->drive.count != drives;
         if(drove) last_drive = now;
+        // About 45 times a second. Any faster and the screen only smears it.
+        bool shook = now - last_shake >= 20 && p->page == PAGE_DRIVE && p->drive.view < 2 && drive_pull(p);
+        if(shook) {
+            last_shake = now;
+            p->drive.shakes++;
+        }
         if(p->drive.state == DriveOn && now - last_drive > 1500) p->drive.state = DriveQuiet;
         if(reading || (drove && p->live)) last_good = now;
         if(reading) pc_check(p);
@@ -594,7 +601,7 @@ int32_t pc_scanner_app(void* arg) {
         if(red != was_red)
             notification_message(notify, red ? &sequence_set_only_red_255 : &sequence_reset_red);
         was_red = red;
-        if(step || got_key || pressed || drove) view_port_update(vp);
+        if(step || got_key || pressed || drove || shook) view_port_update(vp);
     }
 
     notification_message(notify, &sequence_reset_red);

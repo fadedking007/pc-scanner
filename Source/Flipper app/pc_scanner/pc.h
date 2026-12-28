@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "3.8"
+#define APP_VERSION "3.9"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -171,6 +171,7 @@ typedef struct {
     int32_t push; // acceleration in cm/s2, smoothed
     int32_t push_speed;
     uint32_t push_ms;
+    uint32_t shakes; // moves the shake on, faster than the game sends anything
 } Drive;
 
 typedef struct {

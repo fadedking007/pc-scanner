@@ -100,11 +100,15 @@ int drive_pull(const Pc* p) {
     return d->push >= 850 ? 3 : d->push >= 550 ? 2 : d->push >= 320 ? 1 : 0;
 }
 
-// Where the shake has the tachometer right now, from -size to size. Every message moves it.
+// Where the shake has the tachometer right now, from -size to size. It changes sides every time, so
+// that no move is wasted. How far it goes is random, or it would look like a machine.
 static int shake(const Pc* p, int size, uint32_t which) {
     if(!size) return 0;
-    uint32_t n = (p->drive.count * 2 + which) * 2654435761u;
-    return (int)((n >> 16) % (size * 2 + 1)) - size;
+    uint32_t n = (p->drive.shakes * 8 + which) * 2654435761u;
+    int far = 1 + (int)((n >> 16) % size);
+    // The directions don't all turn around together, so it doesn't only go along one diagonal
+    uint32_t side = p->drive.shakes + (which ? p->drive.shakes / 3 : 0);
+    return side & 1 ? far : -far;
 }
 
 bool drive_line(Pc* p, const char* s) {
