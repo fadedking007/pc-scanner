@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $code = [IO.File]::ReadAllText("$PSScriptRoot/../Files/PC_Scanner.ps1")
 $tree = [Management.Automation.Language.Parser]::ParseInput($code, [ref]$null, [ref]$null)
-$want = 'Read-Gauge', 'Read-Road', 'Read-Route', 'Get-NavLine', 'Get-MapLine'
+$want = 'Read-Gauge', 'Read-Road', 'Read-Route', 'Get-NavLine', 'Get-MapLine', 'Get-BrakeLine'
 $tree.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -in $want }, $true) | ForEach-Object { . ([scriptblock]::Create($_.Extent.Text)) }
 function Add-Speed($s) { }; function Read-Extra($s) { $script:other = $s }
 $script:other = ''; $script:force = ''; $script:hit = 0; $script:limit = -1; $script:driveCount = 0; $script:modSeen = [datetime]::MinValue
@@ -25,4 +25,7 @@ $got = foreach ($n in 1..8) { Get-MapLine }; $lines = @($got | Where-Object { $_
 Check 'the route goes ahead of the roads' (($lines -join ' ') -ceq 'r,4,1 r,4,2 Y,1,1') ($lines -join ' '); Check 'the car keeps moving in between' (@($got | Where-Object { $_ -like 'O,*' }).Count -eq 1)
 Say 'PCSCANNAV|4|1|2|29'; Say 'PCSCANROUTE|4|1|4|0|0|abcd'; Say 'PCSCANROUTE|4|1|1|0|0|ab!d'; $script:nav = ''; Start-Sleep -Milliseconds 20; [void](Read-Gauge)
 Check 'broken messages are ignored' (-not $script:nav -and -not $script:routeQueue.Count)
+$script:brakesSent = $script:brakes = ''; $script:brakeWant = $true; $script:brakeClock = [Diagnostics.Stopwatch]::StartNew()
+Say 'PCSCANBRAKE|412|-301|-300|20|8'; Say $drive; Start-Sleep -Milliseconds 220; [void](Read-Gauge); Check 'brakes go along' ((Get-BrakeLine) -ceq 'b,412,-301,-300,20,8')
+Say 'PCSCANBRAKE|415|-301|-300|20|8'; $script:brakeWant = $false; Start-Sleep -Milliseconds 220; [void](Read-Gauge); Check 'but less often when that screen is closed' ($null -eq (Get-BrakeLine))
 exit $bad

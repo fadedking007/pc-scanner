@@ -7,7 +7,7 @@ set -e
 here="$(cd "$(dirname "$0")" && pwd)"; app="$here/../Source/Flipper app/pc_scanner"; u8g2="$1/lib/u8g2"
 [ -f "$u8g2/u8g2.h" ] || { echo "Give me the folder with the Flipper firmware code"; exit 1; }
 out=/tmp/pc_scanner_tests; rm -rf $out; mkdir -p $out/a $out/u; cd $out
-for f in "$here/app_test.c" "$app"/{ui,pc,update,air,drive,map,saver,nav}.c; do
+for f in "$here/app_test.c" "$app"/{ui,pc,update,air,drive,map,saver,nav,brake}.c; do
     gcc -g -O1 -w -fsanitize=address,undefined -I"$here/stub" -I"$u8g2" -I"$app" -c "$f" -o "a/$(basename "$f" .c).o"
 done
 (cd u && gcc -O1 -w -ffunction-sections -fdata-sections -I"$u8g2" -c $(ls "$u8g2"/*.c | grep -v glue))

@@ -35,7 +35,7 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '6.1'
+$version = '6.2'
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
 # Only one copy at a time
@@ -522,7 +522,7 @@ function Install-Newer {
 # Remembers which app is on the Flipper
 function Read-App([string]$said) {
     $at = $said.LastIndexOf('PCSCAN3')
-    if ($at -ge 0) { $script:mapWant = if ($said.Substring($at) -match ' map([01])') { [int]$Matches[1] } else { -1 } }
+    if ($at -ge 0) { $script:mapWant = if ($said.Substring($at) -match ' map([01])') { [int]$Matches[1] } else { -1 }; $script:brakeWant = $said.Substring($at) -match ' brk' }
     if ($said -match 'PCSCAN3 (\d{1,3}) (\d{1,3}\.\d{1,3})\b') { $script:app = @{ Api = [int]$Matches[1]; Version = $Matches[2] } }
 }
 
@@ -1127,7 +1127,7 @@ function Update-Gauge {
         if ($script:gauge) {
             $script:gauge.Close()
             $script:gauge = $null
-            $script:extra = $script:extraSent = $script:nav = $script:navSent = ''
+            $script:extra = $script:extraSent = $script:nav = $script:navSent = $script:brakes = $script:brakesSent = ''
             $script:route = $null
             $script:routeQueue.Clear()
             (Get-Process -Id $PID).PriorityClass = 'BelowNormal'
@@ -1221,6 +1221,22 @@ function Read-Route([string]$said) {
     if ($script:route.Lines.Count -eq $script:route.Count) { $script:routeQueue.Clear(); foreach ($n in 1..$script:route.Count) { $script:routeQueue.Enqueue($script:route.Lines[$n]) } }
 }
 
+# Brake temperatures: five times a second while that screen is open, and otherwise once a second for the warning
+$script:brakes = ''
+$script:brakesSent = ''
+$script:brakeWant = $false
+$script:brakeClock = [Diagnostics.Stopwatch]::StartNew()
+
+function Get-BrakeLine {
+    if (-not $script:brakes) { return $null }
+    $wait = if ($script:brakes -eq $script:brakesSent) { 2000 } elseif ($script:brakeWant) { 190 } else { 1000 }
+    if ($script:brakeClock.ElapsedMilliseconds -lt $wait) { return $null }
+    $script:brakesSent = $script:brakes
+    $script:brakes = ''
+    $script:brakeClock.Restart()
+    return $script:brakesSent
+}
+
 # The next line for the map, if it's open
 function Get-MapLine {
     if ($script:mapWant -lt 0) { return $null }
@@ -1264,7 +1280,7 @@ function Read-Gauge {
                     # Several messages can be waiting, so the crash in an older one mustn't get lost
                     $script:hit = [math]::Max($script:hit, [int]$g[3])
                 }
-            } elseif ($said -match '^PCSCANLIMIT\|(\d{1,5})$') { $script:limit = [int]$Matches[1] } elseif ($said -match '^PCSCANNAV((\|\d{1,7}){10})$') { $script:nav = 'n' + $Matches[1].Replace('|', ',') } elseif ($said.StartsWith('PCSCANROUTE')) { Read-Route $said } elseif ($said.StartsWith('PCSCANROAD')) { Read-Road $said } else { Read-Extra $said }
+            } elseif ($said -match '^PCSCANLIMIT\|(\d{1,5})$') { $script:limit = [int]$Matches[1] } elseif ($said -match '^PCSCANNAV((\|\d{1,7}){10})$') { $script:nav = 'n' + $Matches[1].Replace('|', ',') } elseif ($said -match '^PCSCANBRAKE((\|-?\d{1,4}){4}\|\d{1,2})$') { $script:brakes = 'b' + $Matches[1].Replace('|', ',') } elseif ($said.StartsWith('PCSCANROUTE')) { Read-Route $said } elseif ($said.StartsWith('PCSCANROAD')) { Read-Road $said } else { Read-Extra $said }
         }
     }
     if ($drive) {
@@ -1338,6 +1354,8 @@ function Send-Driving([int]$ms, [scriptblock]$send) {
                 if ($g) { & $send $g }
                 $turn = Get-NavLine
                 if ($turn) { & $send $turn }
+                $hot = Get-BrakeLine
+                if ($hot) { & $send $hot }
                 $sign = Get-LimitLine
                 if ($sign) { & $send $sign }
                 $map = Get-MapLine

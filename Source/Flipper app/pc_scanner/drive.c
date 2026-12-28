@@ -570,6 +570,13 @@ static void lamps(Canvas* c, const Pc* p, int x, int y) {
     }
 }
 
+// What can't wait on the screens that are about something else: the next turn, or a brake that's too hot
+static bool hint(Canvas* c, const Pc* p, int x, int y, int w) {
+    bool hot = brake_alarm(p) && p->frame % 16 < 8; // takes turns with the turn
+    if(!hot && nav_hint(c, p, metric(p), x, y, w)) return true;
+    return brake_hint(c, p, x, y, w);
+}
+
 static void view_race(Canvas* c, const Pc* p) {
     const Drive* d = &p->drive;
     int ox = drive_heave(p, false), oy = drive_heave(p, true); // after a crash
@@ -594,7 +601,7 @@ static void view_race(Canvas* c, const Pc* p) {
     snprintf(s, sizeof(s), "%ld", (long)d->v[DRpm]);
     right(c, 128 + ox, 39 + oy, s);
     right(c, 128 + ox, 48 + oy, "rpm");
-    if(drive_flash(p) || !nav_hint(c, p, metric(p), 8 + ox, 53 + oy, 58)) lamps(c, p, 8, 55 + oy);
+    if(drive_flash(p) || !hint(c, p, 8 + ox, 53 + oy, 58)) lamps(c, p, 8, 55 + oy);
     if(!drive_flash(p)) limit_draw(c, p, ox + (p->battery == NONE ? 122 : 103), 53 + oy, true);
     if(drive_flash(p)) { // over the little lights, but only for a moment
         shift_box(c, 0, 53 + oy, 128, 11);
@@ -641,7 +648,7 @@ static void view_dial(Canvas* c, const Pc* p) {
     canvas_draw_disc(c, cx, cy, 3);
     mid(c, cx, 63 + oy, "x1000");
     big_speed(c, p, 127 + ox, 1 + oy, 13, 24, 4);
-    if(!drive_shift(p) && !nav_hint(c, p, metric(p), 78 + ox, 26 + oy, 50 - ox))
+    if(!drive_shift(p) && !hint(c, p, 78 + ox, 26 + oy, 50 - ox))
         mid(c, 103 + ox, 36 + oy, metric(p) ? "km/h" : "mph");
     gear_box(c, p, 91 + ox, 38 + oy, 23, 26);
     limit_draw(c, p, 90 + ox, 40 + oy, true);
@@ -944,11 +951,12 @@ static void view_map(Canvas* c, const Pc* p) {
         canvas_draw_str(c, left, 62 + oy, y);
     }
     if(drive_flash(p)) shift_box(c, 44 + ox, (nav_state(p) ? 53 : 0) + drive_heave(p, true), 40, 11);
+    else brake_hint(c, p, 37 + ox, (nav_state(p) ? 24 : 0) + drive_heave(p, true), 54);
 }
 
 void drive_draw(Canvas* c, const Pc* p) {
     static void (*const views[DRIVE_VIEWS])(Canvas*, const Pc*) = {
-        view_race, view_dial, view_car, view_codes, view_best, view_force, view_map};
+        view_race, view_dial, view_car, view_codes, view_best, view_force, view_map, brake_draw};
     const Drive* d = &p->drive;
     if(d->count && d->state != DriveClosed) {
         views[d->view](c, p);
@@ -962,7 +970,7 @@ void drive_draw(Canvas* c, const Pc* p) {
                 battery_draw(c, p, 117, 9);
             }
             canvas_set_color(c, ColorBlack);
-            if(!drive_shift(p)) nav_hint(c, p, metric(p), p->battery == NONE ? 66 : 50, 0, 51);
+            if(!drive_shift(p)) hint(c, p, p->battery == NONE ? 66 : 50, 0, 51);
             shift_title(c, p);
         } else {
             int ox = drive_heave(p, false), oy = drive_heave(p, true);

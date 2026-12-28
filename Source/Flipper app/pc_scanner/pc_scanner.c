@@ -31,7 +31,7 @@
 #define OLD_FILE APP_DATA_PATH("previous.fap")
 #define SETTINGS_PATH APP_DATA_PATH("settings.bin")
 #define SETTINGS_MAGIC 0x5C
-#define SETTINGS_VERSION 11
+#define SETTINGS_VERSION 12
 #define SETTINGS_V1_SIZE 13 // before the start-up screen was added
 #define SETTINGS_V2_SIZE 14 // before game mode was added
 #define SETTINGS_V3_SIZE 17 // before codes could be cleared
@@ -41,6 +41,7 @@
 #define SETTINGS_V7_SIZE 21 // before the coordinates
 #define SETTINGS_V8_SIZE 23 // before the screen saver
 #define SETTINGS_V9_SIZE 25 // before the navigation
+#define SETTINGS_V11_SIZE 27 // before the brakes
 #define CLEARED_PATH APP_DATA_PATH("cleared.bin")
 
 static const NotificationMessage message_dim_on = {
@@ -348,7 +349,7 @@ static void ease(float* needle, int32_t target) {
 
 // Version 10 is the same list, but a route opened the map unless that was switched off. Now it's the other way around.
 static bool load_v10(uint8_t* saved) {
-    if(!saved_struct_load(SETTINGS_PATH, saved, SetCount, SETTINGS_MAGIC, 10)) return false;
+    if(!saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V11_SIZE, SETTINGS_MAGIC, 10)) return false;
     saved[SetRoute] = 0;
     return true;
 }
@@ -361,6 +362,7 @@ int32_t pc_scanner_app(void* arg) {
     memcpy(saved, app->pc.set, sizeof(saved));
     if((saved_struct_load(
             SETTINGS_PATH, saved, sizeof(saved), SETTINGS_MAGIC, SETTINGS_VERSION) ||
+        saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V11_SIZE, SETTINGS_MAGIC, 11) ||
         load_v10(saved) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V9_SIZE, SETTINGS_MAGIC, 9) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V8_SIZE, SETTINGS_MAGIC, 8) ||
@@ -556,15 +558,16 @@ int32_t pc_scanner_app(void* arg) {
         bool buzz = pulse && p->set[SetBuzz];
         if(pulse) buzzes++;
         bool red = (warning && p->set[SetRed]) || (p->live && drive_flash(p));
-        bool ping = (p->game.ping && p->live) || p->low_ping || (p->drive.nav.ping && p->live);
-        if(ping) p->game.ping = p->low_ping = p->drive.nav.ping = false;
+        bool ping = (p->game.ping && p->live) || p->low_ping || ((p->drive.nav.ping || p->drive.brakes.ping) && p->live);
+        if(ping) p->game.ping = p->low_ping = p->drive.nav.ping = p->drive.brakes.ping = false;
         uint8_t want_light = saver_dark(p) ? 3 : p->set[SetLight];
         // Either "nothing to do" or a request like "DO,2,1234*5C"
         char reply[64];
         int reply_len;
         bool asking = p->job == JobSending;
         // The PC only sends the mini map while someone is looking at it
-        const char* map = p->page != PAGE_DRIVE || p->drive.view != VIEW_MAP ? "" :
+        const char* map = p->page == PAGE_DRIVE && p->drive.view == VIEW_BRAKES ? " brk" :
+                          p->page != PAGE_DRIVE || p->drive.view != VIEW_MAP    ? "" :
                           p->drive.map.roads[p->drive.map.now].id            ? " map1" :
                                                                                " map0";
         if(asking) {

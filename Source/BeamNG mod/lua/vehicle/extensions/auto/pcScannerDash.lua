@@ -2,8 +2,8 @@
 --
 -- Sends short text messages to PC Scanner on this same PC (127.0.0.1, port 4444): speed, revs and
 -- the rest of the dashboard about 40 times a second, and warning lights, broken parts, the car's
--- name, resets and jumps about 10 times a second. It also sends the roads around the car, the speed limit, and the
--- route that's set on the game's map. No game settings are needed.
+-- name, resets and jumps about 10 times a second. It also sends the roads around the car, the speed limit, brake
+-- temperatures, and the route that's set on the game's map. No game settings are needed.
 -- It only reads values. It never changes anything about the car or the game.
 
 local M = {}
@@ -688,6 +688,101 @@ local function updateNav(dt)
   end
 end
 
+-- ---------- brakes ----------
+-- The game works out how hot each brake is, for every wheel that has "enableBrakeThermals". Those numbers
+-- are sent as they are. For other wheels with brakes it's an estimate: the same formula as the game's own
+-- (lua/vehicle/wheels.lua), with a typical brake for that wheel's size and braking force.
+
+local corners -- front left, front right, rear left, rear right: the wheels in each one
+local brakeTimer, brakeRest, brakeLogged = 0, 0, false
+
+-- Which corner a wheel belongs to. Trucks have names like "R1LL", and a trike's front wheel is just "F".
+local function cornersOf(wd, middle)
+  local name = tostring(wd.name or ""):upper():gsub("%d", "")
+  local first, last = name:sub(1, 1), name:sub(-1)
+  local front, left
+  if name:match("^[FMR]+[LR]*$") then
+    front = first == "F"
+    if #name > 1 and (last == "L" or last == "R") then left = last == "L" end
+    if #name == 1 then return front and {1, 2} or {3, 4} end
+  end
+  if front == nil or left == nil then -- another kind of name, so go by where it is
+    local p, way, up = obj:getNodePosition(wd.node1), obj:getDirectionVector(), obj:getDirectionVectorUp()
+    local x, y, z = p.x - middle.x, p.y - middle.y, p.z - middle.z
+    front = x * way.x + y * way.y + z * way.z > 0
+    left = x * (up.y * way.z - up.z * way.y) + y * (up.z * way.x - up.x * way.z) + z * (up.x * way.y - up.y * way.x) > 0
+  end
+  return {(front and 1 or 3) + (left and 0 or 1)}
+end
+
+local function findBrakes()
+  corners = {{}, {}, {}, {}}
+  local middle, count = {x = 0, y = 0, z = 0}, 0
+  for i = 0, (wheels.wheelCount or 0) - 1 do
+    local wd = wheels.wheels[i]
+    if wd and wd.node1 then
+      local p = obj:getNodePosition(wd.node1)
+      middle.x, middle.y, middle.z, count = middle.x + p.x, middle.y + p.y, middle.z + p.z, count + 1
+    end
+  end
+  if count > 0 then middle.x, middle.y, middle.z = middle.x / count, middle.y / count, middle.z / count end
+  for i = 0, (wheels.wheelCount or 0) - 1 do
+    local wd = wheels.wheels[i]
+    local force = wd and math.max(tonumber(wd.brakeTorque) or 0, tonumber(wd.parkingTorque) or 0) or 0
+    if wd and (wd.brakeSurfaceTemperature or force > 0) then
+      local b = {wd = wd}
+      if not wd.brakeSurfaceTemperature then
+        local size = tonumber(wd.brakeDiameter) or math.max(0.15, math.min(0.42, (tonumber(wd.radius) or 0.3) * 0.9))
+        b.mass = math.max(1, tonumber(wd.brakeMass) or math.max(2, math.min(40, force / 250)))
+        b.area = math.pi * size * size / 2 * 0.7
+      end
+      for _, k in ipairs(cornersOf(wd, middle)) do corners[k][#corners[k] + 1] = b end
+    end
+  end
+end
+
+local function heatBrake(b, dt, air, speed)
+  local wd = b.wd
+  b.top, b.core = b.top or air, b.core or air
+  local spin = math.abs(tonumber(wd.angularVelocityBrakeCouple) or tonumber(wd.angularVelocity) or 0)
+  local wind = math.max(speed, spin * (tonumber(wd.radius) or 0.3))
+  local heat = wd.isBroken and 0 or math.max(0, tonumber(wd.brakingTorque) or 0) * spin
+  local out = (b.top - air) * b.area * (40 + wind * 5) + (b.top + 273.15) ^ 4 * 0.0000000567 * 0.75 * b.area
+  local inside = (b.top - b.core) * 5500 * b.area
+  local away = (b.core - air) * (40 + math.max(speed * 0.5, wind) * 3.6) * b.area
+  b.top = math.max(air, math.min(2000, b.top + (heat - out - inside) * dt / (b.mass * 0.15 * 450)))
+  b.core = math.max(air, math.min(2000, b.core + (inside - away) * dt / (b.mass * 0.85 * 450)))
+end
+
+-- "PCSCANBRAKE|front left|front right|rear left|rear right|estimated" in C. -300 is no brake there and -301 a
+-- wheel that came off. The last number has one bit for each corner. With more wheels in a corner, the hottest counts.
+local function updateBrakes(dt)
+  if not corners then findBrakes() end
+  local air = obj:getEnvTemperature() - 273.15
+  local speed, step = obj:getGroundSpeed(), math.min(dt, 0.05)
+  for k = 1, 4 do
+    for _, b in ipairs(corners[k]) do
+      -- A trike's front wheel is in two corners, but only heats up once
+      if b.mass and b.done ~= brakeTimer then b.done = brakeTimer heatBrake(b, step, air, speed) end
+    end
+  end
+  brakeTimer = brakeTimer + dt
+  if brakeTimer < 0.2 then return end
+  brakeTimer = 0
+  local say, guess = {}, 0
+  for k = 1, 4 do
+    local best, off, est = nil, false, false
+    for _, b in ipairs(corners[k]) do
+      local t = b.mass and b.top or b.wd.brakeSurfaceTemperature
+      if b.wd.isBroken then off = true
+      elseif t and t == t and (not best or t > best) then best, est = t, b.mass ~= nil end
+    end
+    say[k] = best and math.floor(math.max(-99, math.min(2000, best)) + 0.5) or off and -301 or -300
+    if best and est then guess = guess + 2 ^ (k - 1) end
+  end
+  udp:sendto(string.format("PCSCANBRAKE|%d|%d|%d|%d|%d", say[1], say[2], say[3], say[4], guess), "127.0.0.1", 4444)
+end
+
 -- The speed limit of the road the car is on, the same one that traffic goes by
 local limitTimer, limitFailed = 0, false
 local function sendLimit()
@@ -797,6 +892,15 @@ local function step(dt)
     local ok, problem = pcall(updateNav, real)
     if not ok then navProblem(problem) end
   end
+  brakeRest = brakeRest - dt
+  if brakeRest <= 0 then
+    local ok, problem = pcall(updateBrakes, dt)
+    if not ok then
+      brakeRest, corners = 10, nil
+      if not brakeLogged then log("W", "pcScannerDash", "no brake temperatures: " .. tostring(problem)) end
+      brakeLogged = true
+    end
+  end
   limitTimer = limitTimer + real
   if limitTimer > 0.4 and not limitFailed then
     limitTimer = 0
@@ -828,6 +932,7 @@ end
 
 local function onReset()
   resets = resets + 1
+  corners, brakeRest = nil, 0
   parts = {}
   jump = 0
   hit, calm, lastDamage, hurt = 0, 1.5, 0, 9

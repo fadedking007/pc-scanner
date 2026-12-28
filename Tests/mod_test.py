@@ -13,7 +13,7 @@ sensors={gx=0,gy=0,gz=-9.81,gx2=0,gy2=0,gz2=-9.81}
 settings={getValue=function() return "imperial" end}
 objectId=1234; v={data={information={name="Ibishu Covet|X"}}}
 wheels={wheelCount=4,wheels={}}; for i=0,3 do wheels.wheels[i]={contactMaterialID1=4,contactMaterialID2=-1} end
-obj={getId=function() return 7 end,queueGameEngineLua=function() end,getRealdt=function() return nowdt end,getGroundSpeed=function() return 20 end,getGravity=function() return -9.81 end,getPosition=function() return pos end,getDirectionVector=function() return dir end}
+obj={getEnvTemperature=function() return 293.15 end,getId=function() return 7 end,queueGameEngineLua=function() end,getRealdt=function() return nowdt end,getGroundSpeed=function() return 20 end,getGravity=function() return -9.81 end,getPosition=function() return pos end,getDirectionVector=function() return dir end}
 pos={x=0,y=0,z=0}; dir={x=0,y=1,z=0}; mapmgr={findBestRoad=function(p,d) return ra,rb,rd end,requestMap=function() asked=(asked or 0)+1 end}
 playerInfo={firstPlayerSeated=true}; logs={}; log=function(a,b,c) logs[#logs+1]=c end
 ''')
@@ -109,6 +109,21 @@ r('mapmgr.mapData={}; for i=1,30 do M.updateGFX(1/60) end');
 r('sent={}'); M=L.execute(open(MOD).read()); L.globals().M=M; r('M.onExtensionLoaded(); mapmgr.mapData={graph=5}; for i=1,30 do M.updateGFX(1/60) end')
 check('a broken map stops only the map',any('PCSCANDRIVE' in x for x in L.globals().sent.values()) and any('no mini map' in str(x) for x in L.globals().logs.values()))
 r('sent={}; asked=0'); M=L.execute(open(MOD).read()); L.globals().M=M; r('mapmgr.mapData=nil; M.onExtensionLoaded(); for i=1,300 do M.updateGFX(1/60) end'); check('asks the game for the map once',L.globals().asked==1)
+# Brakes: a car where the game says how hot they are, a truck, a car where it has to be worked out, and a boat
+r(r"""function brake(list) wheels={wheelCount=#list,wheels={}} for i,w in ipairs(list) do w.node1=i w.radius=w.radius or 0.3 wheels.wheels[i-1]=w end M.onReset() end
+obj.getEnvTemperature=function() return 293.15 end obj.getDirectionVectorUp=function() return {x=0,y=0,z=1} end dir={x=0,y=1,z=0}
+spots={{x=-1,y=2,z=0},{x=1,y=2,z=0},{x=-1,y=-2,z=0},{x=1,y=-2,z=0},{x=0,y=2,z=0}} obj.getNodePosition=function(s,n) return spots[n] end""")
+def hot(secs=0.5,each=''):
+    r('sent={}; for i=1,%d do %s M.updateGFX(1/60) end'%(secs*60,each)); q=[x for x in L.globals().sent.values() if 'BRAKE' in x]; return [int(n) for n in q[-1].split(' ->')[0].split('|')[1:]],len(q)
+r('brake({{name="FL",brakeTorque=2000,brakeSurfaceTemperature=411.6},{name="FR",brakeTorque=2000,brakeSurfaceTemperature=402},{name="RL",brakeTorque=900,brakeSurfaceTemperature=180},{name="RR",brakeTorque=900,brakeSurfaceTemperature=179.4}})')
+g,n=hot(2); check('real brake temperatures',g==[412,402,180,179,0],g); check('five times a second',9<=n<=11,n)
+r('wheels.wheels[0].isBroken=true wheels.wheels[1].brakeSurfaceTemperature=0/0'); check('a lost wheel, and nonsense',hot()[0]==[-301,-300,180,179,0],hot()[0])
+r('brake({{name="FL",brakeSurfaceTemperature=100},{name="FR",brakeSurfaceTemperature=110},{name="R0LL",brakeSurfaceTemperature=120},{name="R1L",brakeSurfaceTemperature=333},{name="2FR",brakeSurfaceTemperature=222}}) spots[5]=spots[2]'); check('trucks show the hottest wheel of a corner',hot()[0]==[100,222,333,-300,0],hot()[0])
+r('brake({{name="wheel_a",brakeSurfaceTemperature=1},{name="wheel_b",brakeSurfaceTemperature=2},{name="wheel_c",brakeSurfaceTemperature=3},{name="wheel_d",brakeSurfaceTemperature=4}})'); check('unknown names go by where the wheel is',hot()[0]==[1,2,3,4,0],hot()[0])
+r('brake({{name="F",brakeTorque=0},{name="RL",brakeTorque=500},{name="RR",brakeTorque=500}})'); g=hot(1)[0]; check('no temperatures in the game: estimated, starting cold',g==[-300,-300,20,20,12],g)
+stop='for _,w in pairs(wheels.wheels) do w.angularVelocity=80 w.brakingTorque=500 end'; g=hot(5,stop)[0]; check('braking heats them up',150<g[2]<700,g); h=hot(60,'for _,w in pairs(wheels.wheels) do w.brakingTorque=0 end')[0]; check('and driving cools them down',20<h[2]<g[2]*0.8,h)
+r('for _,w in pairs(wheels.wheels) do w.brakingTorque=90000 end'); check('never runs away',hot(30)[0][2]<=2000,hot()[0])
+r('brake({})'); check('a boat has none',hot()[0]==[-300]*4+[0]); r('obj.getEnvTemperature=nil for i=1,20 do M.updateGFX(1/60) end'); check('a problem only stops the brakes',any('no brake' in str(x) for x in L.globals().logs.values()))
 if len(sys.argv)>1:
     r('mapmgr.mapData={graph=G,positions=P,radius=R}; pos={x=-80,y=-60,z=0}; sent={}'); M=L.execute(open(MOD).read()); L.globals().M=M; r('M.onExtensionLoaded(); for i=1,100 do M.updateGFX(1/60) end')
     open(sys.argv[1],'w').write('\n'.join(x.rsplit(' ->',1)[0] for x in L.globals().sent.values() if 'ROAD' in x))

@@ -63,7 +63,7 @@ damageTracker={getDamage=function() return false end,registerDamageUpdateCallbac
 electrics={values={gearIndex=3}}; beamstate={damage=0}; sensors={gx=0,gy=0,gz=-9.81,gx2=0,gy2=0,gz2=-9.81}
 settings={getValue=function() return "imperial" end}; objectId=7; vehiclePath="/vehicles/covet/"; v={data={}}
 wheels={wheelCount=0,wheels={}}; playerInfo={firstPlayerSeated=true}; logs={}; log=function(a,b,c) logs[#logs+1]=c end
-obj={getId=function() return 7 end,queueGameEngineLua=function(s,t) toGame[#toGame+1]=t end,getRealdt=function() return dt end,getGroundSpeed=function() return speed end,getGravity=function() return -9.81 end,getPosition=function() return pos end,getDirectionVector=function() return dir end}
+obj={getEnvTemperature=function() return 293.15 end,getId=function() return 7 end,queueGameEngineLua=function(s,t) toGame[#toGame+1]=t end,getRealdt=function() return dt end,getGroundSpeed=function() return speed end,getGravity=function() return -9.81 end,getPosition=function() return pos end,getDirectionVector=function() return dir end}
 graph,places,radius={},{},{}''')
 for k in G.eval('places').keys():
     p=G.eval('places')[k]; V.globals().places[k]=V.table(x=p.x,y=p.y,z=0); V.globals().radius[k]=4

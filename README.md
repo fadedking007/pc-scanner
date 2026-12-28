@@ -45,6 +45,7 @@ It shows up by itself while BeamNG is open. Press up and down to switch screens.
 - **Shift light** set to each car's real redline. It flashes faster as you get closer to the limiter.
 - **Speed limit** of the road you're on. The sign flashes when you're speeding, and stays dark from 20 mph over.
 - **Mini map** of the roads around you. It turns with the car and zooms out as you go faster. You can add coordinates.
+- **Brake temperatures** for all four corners, see below.
 - **G-force meter** with a graph and your hardest crash.
 - **Car codes** for what's broken. Clear them one at a time or all at once. They come back after 2 minutes unless you fix the car.
 - **Timers** for 0-60 and the quarter mile.
@@ -69,6 +70,18 @@ Set a destination on BeamNG's own map (press M in the game), like you always do.
 ![Navigation](Pictures/navigation.png)
 
 In the settings, under **BeamNG**, **Turn alerts** is for the small sign and the buzz, and **Route opens map** (off at first) switches to the map by itself when you set a new destination.
+
+### Brake temperatures
+
+![Brakes: normal, too hot, and an estimate](Pictures/brakes.png)
+
+One box for each corner of the car, in °C: front left (FL), front right (FR), rear left (RL) and rear right (RR).
+
+- **NORMAL**, **HOT** gets a thick edge and a warning sign, and **CRITICAL** turns the whole box dark. You pick where hot (200 to 450 °C, 300 at first) and critical (500 to 1000 °C, 600 at first) start, in the settings under **BeamNG**.
+- **On the other dashboard screens**, a small warning shows up when a brake is critical. **Brake alerts** turns that off, or adds a buzz.
+- **They're the game's own numbers**, the surface of the disc or drum. That's what decides when brakes fade, and it jumps up quickly when you brake hard.
+- **A few vehicles don't track brake heat.** Then it's worked out with the same formula the game uses, from the braking force, wheel speed and airflow, with a typical brake for that wheel size. Those numbers have a **~** in front, and the title says *estimated*.
+- Trucks with more wheels show the hottest one of each corner. Boats and other things without brakes just say so.
 
 ### Screen savers
 

@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "6.1"
+#define APP_VERSION "6.2"
 #define BOOT_FRAMES 38 // tenths of a second, about
 #define PAGES 10
 #define PAGE_GRAPH 3
@@ -21,7 +21,8 @@
 #define PAGE_CODES 6
 #define PAGE_SETTINGS 8
 #define PAGE_QUIT 9
-#define DRIVE_VIEWS 7
+#define VIEW_BRAKES 7
+#define DRIVE_VIEWS 8
 #define TRIP_CARS 6
 #define HIST 104
 #define CODES 13
@@ -102,6 +103,9 @@ typedef enum {
     SetSaverAfter,
     SetTurns, // say when a turn is coming up on the other dashboard screens, see TURNS_BUZZ
     SetRoute, // open the map when a route is set
+    SetBrakeHot, // from how many C a brake is hot
+    SetBrakeCritical,
+    SetBrakes, // say when one is critical on the other dashboard screens, 2 also buzzes
     SetCount,
     SetTest = SetCount, // a button at the end of the list, not a setting
     SetShow, // also a button: the screen saver right now
@@ -247,6 +251,25 @@ typedef struct {
     Route line, next; // the one to show, and one that's being filled
 } Nav;
 
+typedef enum {
+    HeatNormal,
+    HeatHot,
+    HeatCritical,
+} Heat;
+
+#define BRAKES 4 // front left, front right, rear left, rear right
+#define BRAKE_NONE (-300) // no brake there
+#define BRAKE_OFF (-301) // the wheel came off
+
+typedef struct {
+    bool known; // the mod has said something
+    int16_t c[BRAKES];
+    uint8_t guess; // which ones are estimated, one bit each
+    uint8_t heat[BRAKES];
+    bool ping; // buzz once
+    uint32_t when;
+} Brakes;
+
 typedef struct {
     int32_t v[DCount];
     uint32_t count;
@@ -277,6 +300,7 @@ typedef struct {
     int32_t g_up, g_max, g_hit;
     Map map;
     Nav nav;
+    Brakes brakes;
     int32_t limit; // of this road in cm a second, or 0
     uint32_t sign; // the same as flash, for the speed limit sign
     uint32_t flash; // how far into a beat the shift light is, 60000 is a whole one
@@ -475,6 +499,12 @@ void road_line(Pc* p, const char* s);
 void place_line(Pc* p, const char* s);
 void limit_line(Pc* p, const char* s);
 void map_draw(Canvas* c, const Pc* p);
+void brake_line(Pc* p, const char* s);
+int brake_limit(const Pc* p, Heat heat);
+// True while any brake is critical
+bool brake_alarm(const Pc* p);
+void brake_draw(Canvas* c, const Pc* p);
+bool brake_hint(Canvas* c, const Pc* p, int x, int y, int w);
 void nav_line(Pc* p, const char* s);
 void route_line(Pc* p, const char* s);
 NavState nav_state(const Pc* p);
