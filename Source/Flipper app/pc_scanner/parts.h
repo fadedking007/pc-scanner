@@ -6,7 +6,7 @@ static const Part own_parts[] = {
     {"ble_serial.c", 4427, 5078},
     {"ble_serial.h", 1856, 45931},
     {"brake.c", 7311, 12258},
-    {"drive.c", 43147, 49722},
+    {"drive.c", 43187, 24382},
     {"icon.png", 93, 24812},
     {"map.c", 9847, 38033},
     {"nav.c", 10969, 29676},

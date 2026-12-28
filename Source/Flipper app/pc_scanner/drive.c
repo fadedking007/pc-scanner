@@ -594,6 +594,7 @@ static int limit_draw(Canvas* c, const Pc* p, int x, int y, bool from_right) {
 
 // All the lights that are on, side by side
 static void lamps(Canvas* c, const Pc* p, int x, int y) {
+    const int from = x;
     const Drive* d = &p->drive;
     // Clearing the codes turns the engine light off too
     bool cleared = d->codes && !drive_codes(p);
@@ -617,7 +618,7 @@ static void lamps(Canvas* c, const Pc* p, int x, int y) {
     for(size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++) {
         if(!all[i].on) continue;
         int w = all[i].icon ? all[i].icon->w : canvas_string_width(c, all[i].name);
-        if(x + w > (p->battery == NONE ? 121 : 105) - (limit_shown(p) ? 26 : 0)) return; // full
+        if(x + w - from > (p->battery == NONE ? 113 : 97) - (limit_shown(p) ? 26 : 0)) return; // full
         if(all[i].icon) {
             icon(c, x, y, all[i].icon);
         } else {
@@ -658,14 +659,14 @@ static void view_race(Canvas* c, const Pc* p) {
     snprintf(s, sizeof(s), "%ld", (long)d->v[DRpm]);
     right(c, 128 + ox, 39 + oy, s);
     right(c, 128 + ox, 48 + oy, "rpm");
-    if(drive_flash(p) || !hint(c, p, 8 + ox, 53 + oy, 58)) lamps(c, p, 8, 55 + oy);
+    if(drive_flash(p) || !hint(c, p, 8 + ox, 53 + oy, 58)) lamps(c, p, 8 + ox, 55 + oy);
     if(!drive_flash(p)) limit_draw(c, p, ox + (p->battery == NONE ? 122 : 103), 53 + oy, true);
     if(drive_flash(p)) { // over the little lights, but only for a moment
         shift_box(c, 0, 53 + oy, 128, 11);
         return;
     }
-    if(d->v[DLights] & LIGHT_LEFT) turn_signal(c, 1, 59 + oy, 1);
-    if(d->v[DLights] & LIGHT_RIGHT) turn_signal(c, 126, 59 + oy, -1);
+    if(d->v[DLights] & LIGHT_LEFT) turn_signal(c, 1 + ox, 59 + oy, 1);
+    if(d->v[DLights] & LIGHT_RIGHT) turn_signal(c, 126 + ox, 59 + oy, -1);
 }
 
 static int rnd(float v) {
@@ -705,7 +706,7 @@ static void view_dial(Canvas* c, const Pc* p) {
     canvas_draw_disc(c, cx, cy, 3);
     mid(c, cx, 63 + oy, "x1000");
     big_speed(c, p, 127 + ox, 1 + oy, 13, 24, 4);
-    if(!drive_shift(p) && !hint(c, p, 78 + ox, 26 + oy, 50 - ox))
+    if(!drive_shift(p) && !hint(c, p, 78 + ox, 26 + oy, 50))
         mid(c, 103 + ox, 36 + oy, metric(p) ? "km/h" : "mph");
     gear_box(c, p, 91 + ox, 38 + oy, 23, 26);
     limit_draw(c, p, 90 + ox, 40 + oy, true);
