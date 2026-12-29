@@ -31,7 +31,7 @@
 #define OLD_FILE APP_DATA_PATH("previous.fap")
 #define SETTINGS_PATH APP_DATA_PATH("settings.bin")
 #define SETTINGS_MAGIC 0x5C
-#define SETTINGS_VERSION 15
+#define SETTINGS_VERSION 16
 #define SETTINGS_V1_SIZE 13 // before the start-up screen was added
 #define SETTINGS_V2_SIZE 14 // before game mode was added
 #define SETTINGS_V3_SIZE 17 // before codes could be cleared
@@ -44,6 +44,7 @@
 #define SETTINGS_V11_SIZE 27 // before the brakes
 #define SETTINGS_V12_SIZE 30 // before the leaning
 #define SETTINGS_V14_SIZE 31 // before the cracks
+#define SETTINGS_V15_SIZE 32 // before the fire and water
 #define CLEARED_PATH APP_DATA_PATH("cleared.bin")
 
 static const NotificationMessage message_dim_on = {
@@ -365,6 +366,7 @@ int32_t pc_scanner_app(void* arg) {
     memcpy(saved, app->pc.set, sizeof(saved));
     if((saved_struct_load(
             SETTINGS_PATH, saved, sizeof(saved), SETTINGS_MAGIC, SETTINGS_VERSION) ||
+        saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V15_SIZE, SETTINGS_MAGIC, 15) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V14_SIZE, SETTINGS_MAGIC, 14) ||
         load_v13(saved) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V12_SIZE, SETTINGS_MAGIC, 12) ||
@@ -444,7 +446,7 @@ int32_t pc_scanner_app(void* arg) {
     bool running = true, was_red = false;
     uint8_t buzzes = 0;
     uint32_t warned = 0;
-    uint32_t last_good = 0, last_drive = 0, last_battery = 0, last_shake = 0;
+    uint32_t last_good = 0, last_drive = 0, last_battery = 0, last_shake = 0, last_fx = 0;
     while(running) {
         InputEvent e;
         bool watched = last_ask && furi_get_tick() - last_ask < 2000;
@@ -503,6 +505,8 @@ int32_t pc_scanner_app(void* arg) {
         // About 45 times a second. Any faster and the screen only smears it.
         bool shook = now - last_shake >= 20 && drive_shakes(p) &&
                      (drive_jolting(p) || drive_swinging(p) || (p->drive.view < 2 && p->set[SetShake] == SHAKE_FAST && drive_pull(p)));
+        bool burning = now - last_fx >= 40 && fx_busy(p);
+        if(burning) last_fx = now;
         bool blinked = drive_flash(p) != was_lit && p->page == PAGE_DRIVE;
         if(shook) {
             last_shake = now;
@@ -641,7 +645,7 @@ int32_t pc_scanner_app(void* arg) {
         if(red != was_red)
             notification_message(notify, red ? &sequence_set_only_red_255 : &sequence_reset_red);
         was_red = red;
-        if(step || got_key || pressed || drove || shook || blinked || p->saver) view_port_update(vp);
+        if(step || got_key || pressed || drove || shook || burning || blinked || p->saver) view_port_update(vp);
     }
 
     notification_message(notify, &sequence_reset_red);

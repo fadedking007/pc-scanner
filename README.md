@@ -10,27 +10,32 @@ Works over USB or Bluetooth, on Windows 10 and 11.
 
 ## Drive with it
 
-Get in a car in **BeamNG.drive** and it wakes up by itself. It shakes when you launch, leans in the corners, and gets slammed around when you crash. Hit something hard enough and **the screen cracks**.
+Get in a car in **BeamNG.drive** and it wakes up by itself. It shakes when you launch, leans in the corners, and gets slammed around when you crash. Hit something hard enough and **the screen cracks**. Set the car on fire and **the screen burns too**.
 
 | Launch it, crash it | Wreck it, and the screen cracks |
 |---|---|
 | ![A drive in BeamNG: launching, crashing and following the map](Pictures/demo.gif) | ![Three crashes crack the screen more and more, then a reset fixes it](Pictures/cracked-screen.gif) |
 | Speed, revs, gears and a shift light, straight from the car | Harder hits make bigger cracks. Reset the car and the glass is new again |
 
-| Real navigation | Gauge cluster |
+| Set it on fire | Sink it |
 |---|---|
-| ![Driving a route with two stops](Pictures/navigation.gif) | ![Accelerating through the gears, then letting off the gas](Pictures/gauge-cluster.gif) |
-| It copies the route from the game's own map and guides you there | Boost, oil, water, fuel and horsepower, all moving live |
+| ![The engine blows, the car burns, and then it explodes](Pictures/on-fire.gif) | ![Water rises over the dashboard, with bubbles](Pictures/under-water.gif) |
+| A pop when the engine breaks, flames when it burns, and a big bang when it explodes | The water rises as the car goes under, with waves and bubbles |
 
-| Brakes that cook | Feel the g-forces |
+| Smoke and leaks | Real navigation |
 |---|---|
-| ![Brakes heating up until they're critical](Pictures/brakes.gif) | ![G-force meter, with a crash](Pictures/g-force.gif) |
-| Every corner's temperature, from normal to hot to critical | With a graph, and your hardest crash |
+| ![Coolant, oil and gas drip down the screen, then the engine smokes](Pictures/leaks.gif) | ![Driving a route with two stops](Pictures/navigation.gif) |
+| Coolant, oil and gas run down the screen until they're gone | It copies the route from the game's own map and guides you there |
 
-| Break it, get a code | Speed limits and a shift light |
+| Gauge cluster | Brakes that cook |
 |---|---|
-| ![Clearing car codes one at a time, then all at once](Pictures/car-codes.gif) | ![Passing the speed limit, then the redline](Pictures/speed-limit.gif) |
-| Real-looking trouble codes for what's broken on the car | The sign flashes when you speed, and the light when it's time to shift |
+| ![Accelerating through the gears, then letting off the gas](Pictures/gauge-cluster.gif) | ![Brakes heating up until they're critical](Pictures/brakes.gif) |
+| Boost, oil, water, fuel and horsepower, all moving live | Every corner's temperature, from normal to hot to critical |
+
+| Feel the g-forces | Break it, get a code |
+|---|---|
+| ![G-force meter, with a crash](Pictures/g-force.gif) | ![Clearing car codes one at a time, then all at once](Pictures/car-codes.gif) |
+| With a graph, and your hardest crash | Real-looking trouble codes for what's broken on the car |
 
 **Eight screens** to flip through while you drive:
 
@@ -127,6 +132,8 @@ One box for each corner of the car, in °C: front left (FL), front right (FR), r
 
 ### Speed limits and the shift light
 
+![Passing the speed limit, then the redline](Pictures/speed-limit.gif)
+
 The sign shows the limit of the road you're on. It starts flashing 5 mph over, faster the more you speed, and stays dark from 20 mph over. The shift light flashes from close to the redline, faster towards the limiter.
 
 ### Cracked screen
@@ -134,6 +141,19 @@ The sign shows the limit of the road you're on. It starts flashing 5 mph over, f
 The Flipper's screen breaks along with your car. A small bump does nothing, a hard crash leaves a big crack, and every new hit adds to it. Reset or repair the car, or get in another one, and the cracks are gone. The numbers stay readable, even in a total wreck.
 
 It's only a picture, your real screen is fine. Turn it off with **Cracked screen** in the settings, under **BeamNG**.
+
+### Fire, water, smoke and leaks
+
+What happens to the car also happens to the Flipper's screen in chunky 8-bit pixels:
+
+- **Engine breaks:** a quick pop with flying pieces, and then it smokes for a while.
+- **On fire:** flames come up from the bottom, higher when more of the car burns.
+- **Explodes:** one big explosion over the whole screen, when the game shows its big fireball.
+- **In the water:** it rises as more of the car goes under, with waves and bubbles.
+- **Smoke:** when hot parts smoke, or the oil gets too hot. Steam is lighter, for an engine that's overheating.
+- **Leaks:** coolant drips on the left, oil in the middle and gas on the right. They stop when there's nothing left.
+
+Everything comes from the game itself, and a reset clears it all. Each kind has its own switch in the settings, under **BeamNG**: **Fire on screen** (also the explosions), **Water on screen**, and **Smoke and leaks**.
 
 ### After you play
 
@@ -195,10 +215,10 @@ Nearly everything can be changed or turned off on the Flipper itself, on the set
 
 - **Screen:** backlight, dark screen, screen saver, startup screen
 - **PC and games:** °F or °C, how long cleared codes stay away, game mode
-- **BeamNG:** mph or km/h, speed limit, turn alerts, shift light, shakes, cracked screen, lean and bumps, coordinates, brake limits
+- **BeamNG:** mph or km/h, speed limit, turn alerts, shift light, shakes, cracked screen, fire, water, smoke and leaks, lean and bumps, coordinates, brake limits
 - **Warnings:** which ones, at what limit, and whether they buzz, flash or show a message
 
-> **Sensitive to flashing lights?** The shift light flashes 2 to 5 times a second, on the screen and with the red LED. The speed limit sign flashes up to 5 times a second when you're speeding. Turn off **Shift light** and **Speed limit** in the settings, under **BeamNG**, and **Crash shake**, **Tach shake** and **Lean and bumps** if moving pictures bother you.
+> **Sensitive to flashing lights?** The shift light flashes 2 to 5 times a second, on the screen and with the red LED. The speed limit sign flashes up to 5 times a second when you're speeding. An explosion flashes once. Turn off **Shift light**, **Speed limit** and **Fire on screen** in the settings, under **BeamNG**, and **Crash shake**, **Tach shake** and **Lean and bumps** if moving pictures bother you.
 
 ## Updates
 
@@ -212,6 +232,7 @@ To look for one right away, right-click the orange gauge near the clock and pick
 
 | Version | |
 |---|---|
+| **7.7** | Fire, explosions, water, smoke and leaks on the screen, when they happen to your car |
 | **7.6** | Fixes updating: after 7.5, the app on the Flipper was never offered its update |
 | **7.5** | The screen cracks when you wreck your car, until you reset it |
 | **7.4** | A sleeping graphics card shows its last temperature and use |
