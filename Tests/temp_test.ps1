@@ -9,7 +9,7 @@ function Get-Process { $script:open | ForEach-Object { [pscustomobject]@{ Proces
 function Read-Shared([string[]]$names) { foreach ($n in $names) { if ($script:shared.ContainsKey($n)) { return , $script:shared[$n] } } }
 function Get-CimInstance { param($ClassName, $Namespace, $Filter) if ($Namespace) { return $script:wmi[$Namespace] }; $script:zonesNow.GetEnumerator() | ForEach-Object { [pscustomobject]@{ Name = $_.Key; HighPrecisionTemperature = ($_.Value + 273.15) * 10 } } }
 function Invoke-RestMethod { if ($script:web) { return $script:web | ConvertFrom-Json } throw 'nobody there' }
-function Reset { $zoneSeen.Clear(); $script:monitor = $null; $script:monitorCheck = 0; $script:tempFound = @(0) * 8; $script:open = @(); $script:shared = @{}; $script:wmi = @{}; $script:web = $null; $script:zonesNow = @{ TZ = 28 } }
+function Reset { $zoneSeen.Clear(); $script:monitor = $null; $script:monitorCheck = 0; $script:tempFound = @(0) * 9; $script:open = @(); $script:shared = @{}; $script:wmi = @{}; $script:web = $null; $script:zonesNow = @{ TZ = 28 } }
 function Now([int]$cpu) { $r = @{ Cpu = $cpu }; $t = . $step; $script:m = $m; if ($null -eq $t) { '-' } else { [math]::Round($t, 1) } }
 function Run($list) { $out = foreach ($x in $list) { $script:zonesNow = $x[1]; Now $x[0] }; return , @($out) }
 function Check($name, $got, $want) { $ok = "$got" -eq "$want"; if (-not $ok) { $script:bad++ }; "{0}: {1} -> {2}" -f $(if ($ok) { 'ok  ' } else { 'FAIL' }), $name, "$got" }
@@ -69,13 +69,20 @@ $script:open = 'GPU-Z.2.60.0'; $script:shared['GPUZShMem'] = $b; Check 'GPU-Z' "
 Reset; $cs.Manufacturer = 'HP'; $script:wmi['root/HP/InstrumentedBIOS'] = @([pscustomobject]@{ Name = 'Chassis Temperature'; BaseUnits = 2; CurrentReading = 30; UnitModifier = 0 }, [pscustomobject]@{ Name = 'CPU Temperature'; BaseUnits = 2; CurrentReading = 62; UnitModifier = 0 }, [pscustomobject]@{ Name = 'CPU Fan Speed'; BaseUnits = 19; CurrentReading = 900; UnitModifier = 0 }); Check 'HP' "$(Now 8) $($script:tempFrom)" '62 HP or Dell'
 Reset; $cs.Manufacturer = 'Dell Inc.'; $script:wmi['root/dcim/sysman'] = [pscustomobject]@{ ElementName = 'CPU Temperature Sensor'; BaseUnits = 2; CurrentReading = 590; UnitModifier = -1 }; Check 'Dell' (Now 8) '59'; $cs.Manufacturer = 'ASUS'
 
+# --- PC Scanner Temps, its own app
+function Own($cpu, $gpu, $old = 0, $end = 7) { $b = New-Object byte[] 32768; $t = [Text.Encoding]::UTF8.GetBytes("PCST1 7`n$([long]([datetime]::UtcNow - [datetime]'1970-01-01').TotalSeconds - $old)|$cpu|$gpu|the CPU's own sensor`nIntel|CPU Package|$cpu`nEND $end`n"); [Array]::Copy($t, $b, $t.Length); return , $b }
+Reset; $script:open = 'HWiNFO64'; $script:shared['Global\HWiNFO_SENS_SM2'] = HWiNFO $rows; $script:shared['Global\PCScannerTemps'] = Own '66.5' '51.0'; Check 'PC Scanner Temps goes first' "$(Now 8) $($m.Gpu) $(Get-TempLine)" '66.5 51 Q,PC Scanner Temps'
+Reset; $script:shared['Global\PCScannerTemps'] = Own '66.5' '51.0' 60; Check 'but not if it stopped a minute ago' (Now 8) '-'
+Reset; $script:shared['Global\PCScannerTemps'] = Own '66.5' '51.0' 0 6; Check 'or was caught while writing' (Now 8) '-'
+Reset; $script:open = 'HWiNFO64'; $script:shared['Global\HWiNFO_SENS_SM2'] = HWiNFO $rows; $script:shared['Global\PCScannerTemps'] = Own '-1.0' '51.0'; Check 'without a CPU sensor the next one is used' (Now 8) '71.5'
+
 # --- picking and changing
-Reset; $script:open = 'HWiNFO64', 'Core Temp'; $script:shared['CoreTempMappingObjectEx'] = CoreTemp @(, 63) 0 0; Check 'skips one that is not sharing' "$(Now 8) $($script:tempFound -join '')" '63 02100000'
+Reset; $script:open = 'HWiNFO64', 'Core Temp'; $script:shared['CoreTempMappingObjectEx'] = CoreTemp @(, 63) 0 0; Check 'skips one that is not sharing' "$(Now 8) $($script:tempFound -join '')" '63 021000000'
 $script:shared.Clear(); $script:open = @(); $x = Now 8; $script:shared['Global\HWiNFO_SENS_SM2'] = HWiNFO $rows; $script:open = 'HWiNFO64'; $y = foreach ($i in 1..40) { Now 8 }; Check 'closed, and later another one opened' "$x $($y[-1]) $($script:tempFrom)" '- 71.5 HWiNFO'
 $script:m = $null; foreach ($cut in 0, 3, 43, 500, 1000) { Reset; $script:open = 'HWiNFO64', 'Core Temp', 'MSIAfterburner', 'aida64', 'GPU-Z'; $junk = New-Object byte[] $cut; (New-Object Random $cut).NextBytes($junk); foreach ($k in 'Global\HWiNFO_SENS_SM2', 'CoreTempMappingObjectEx', 'MAHMSharedMemory', 'AIDA64_SensorValues', 'GPUZShMem') { $script:shared[$k] = $junk }; if ((Now 8) -ne '-') { Check "junk of $cut bytes" 'a number' 'nothing' } }
 $half = (HWiNFO $rows)[0..700]; Reset; $script:open = 'HWiNFO64'; $script:shared['Global\HWiNFO_SENS_SM2'] = [byte[]]$half; Check 'cut-off and junk memory is ignored' (Now 8) '-'
 Reset; Start-TempScan; Check 'the scan at the start' (Get-TempReport) 'CPU temperature from nothing | Windows: made up, never changes'
-Check 'and what to do about it' ((Get-TempTip) -like '*Install Core Temp*') 'True'
+Check 'and what to do about it' ((Get-TempTip) -like '*Real temperatures*') 'True'
 
 # The line for the start-up screen
 Reset; $x = Now 8; $x = Get-TempLine; $script:open = 'HWiNFO64'; $script:shared['Global\HWiNFO_SENS_SM2'] = HWiNFO $rows; $script:monitorCheck = 0; $y = Now 8; $y = Get-TempLine
@@ -87,6 +94,6 @@ $x = foreach ($hello in 'PCSCAN3 87 6.8 new', 'PCSCAN3 87 6.8 map0 new page=0', 
 
 # The second worker, which reads while you drive, needs every one of these too
 $a = $code.IndexOf('function Start-Worker'); $part = $code.Substring($a, $code.IndexOf("`n}", $a) - $a)
-$need = 'Test-Zone', 'Read-Monitor', 'Read-Zones', 'Read-Temps', 'Read-Source', 'Read-Shared', 'Get-Letters', 'New-Temp', 'Find-Temps', 'Pick-Temp', 'Add-Sensors', 'zoneSeen', 'cs', 'tempNames', 'tempPrograms', 'cpuNames', 'gpuNames' | Where-Object { $part -notlike "*'$_'*" }
+$need = 'Test-Zone', 'Read-Monitor', 'Read-Zones', 'Read-Temps', 'Read-OwnTemps', 'Read-Source', 'Read-Shared', 'Get-Letters', 'New-Temp', 'Find-Temps', 'Pick-Temp', 'Add-Sensors', 'zoneSeen', 'cs', 'tempNames', 'tempPrograms', 'cpuNames', 'gpuNames' | Where-Object { $part -notlike "*'$_'*" }
 Check 'the worker has all of it' "$need" ''
 if ($bad) { exit 1 }

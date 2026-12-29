@@ -45,6 +45,13 @@ function Install-Program {
     Copy-Item (Join-Path $here 'PC_Scanner.ps1') $program -Force
     # The PC program uses these to keep the Flipper app up to date
     foreach ($name in @($builds.Values) + 'pc_scanner_parts.txt') { Copy-Item (Join-Path $here $name) $program -Force }
+    # The app for the real temperatures. It does nothing until you turn it on.
+    if (Test-Path -LiteralPath (Join-Path $here 'Temps')) {
+        $temps = Join-Path $program 'Temps'
+        Get-Process 'PC Scanner Temps' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$temps\*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+        [void](New-Item -ItemType Directory -Force $temps)
+        Copy-Item (Join-Path $here 'Temps\*') $temps -Force -ErrorAction SilentlyContinue
+    }
     # During an update the Flipper shows what was done here too
     if ($Update) { [IO.File]::WriteAllText((Join-Path $program 'installed.txt'), "PC program`r`n") }
     foreach ($path in Get-Shortcuts) {
@@ -320,9 +327,17 @@ function Remove-All {
     if ($all -or $Pc) {
         Stop-Scanner
         foreach ($f in Get-Shortcuts) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f } }
+        # The part that reads the real temperatures is in Program Files, so Windows asks for permission
+        $temps = Join-Path $program 'Temps'
+        $exe = Join-Path $temps 'PC Scanner Temps.exe'
+        if ((Test-Path -LiteralPath (Join-Path $env:ProgramFiles 'PC Scanner Temps')) -and (Test-Path -LiteralPath $exe)) {
+            try { Start-Process -FilePath $exe -ArgumentList '-remove' -Verb RunAs -Wait; Add-Result 'Temperatures' 'REMOVED' 'the PawnIO driver is still there. You can remove it in Settings > Apps' }
+            catch { Add-Result 'Temperatures' 'SKIPPED' 'Windows did not get permission, so that part is still there' }
+        }
+        if ((Test-Path -LiteralPath $temps) -and -not (Test-Path -LiteralPath (Join-Path $env:ProgramFiles 'PC Scanner Temps'))) { Remove-Item -LiteralPath $temps -Recurse -Force }
         $extra = Join-Path $program 'update'
         if (Test-Path -LiteralPath $extra) { Remove-Item -LiteralPath $extra -Recurse -Force }
-        foreach ($n in @('PC_Scanner.ps1', 'PC_Scanner_log.txt', 'link.txt', 'updating.txt', 'no_update_checks.txt', 'installed.txt', 'pc_scanner_parts.txt') + $builds.Values) {
+        foreach ($n in @('PC_Scanner.ps1', 'PC_Scanner_log.txt', 'link.txt', 'updating.txt', 'no_update_checks.txt', 'installed.txt', 'temp_tip.txt', 'pc_scanner_parts.txt') + $builds.Values) {
             $f = Join-Path $program $n
             if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f }
         }

@@ -35,7 +35,7 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '6.8'
+$version = '6.9'
 $appVersion = '6.8'   # the Flipper app that comes with it. It only changes when the app does
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
@@ -580,7 +580,7 @@ elseif (Test-Path "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe") {
 }
 
 $script:monitor = $null    # which sensor program is used, if any
-$script:tempFound = @(0) * 8
+$script:tempFound = @(0) * 9
 $script:monitorCheck = 0
 $script:tempFrom = 'not available'
 
@@ -603,9 +603,9 @@ function Add-Sensors($node, $list) {
 
 # ---------- where temperatures come from ----------
 
-# Windows doesn't let a normal program read the CPU's own sensor. Programs like these can, and they share
-# what they read. PC Scanner looks for all of them and uses the first one that has the CPU's temperature.
-$tempNames = 'LibreHardware', 'HWiNFO', 'Core Temp', 'Afterburner', 'AIDA64', 'GPU-Z', 'HP or Dell', 'Windows'
+# Windows doesn't let a normal program read the CPU's own sensor. PC Scanner Temps, which comes along with
+# this, can if you turn it on. So can programs like these, and they share what they read. PC Scanner looks for all of them and uses the first one that has the CPU's temperature.
+$tempNames = 'LibreHardware', 'HWiNFO', 'Core Temp', 'Afterburner', 'AIDA64', 'GPU-Z', 'HP or Dell', 'Windows', 'PC Scanner Temps'
 $tempPrograms = 'hardwaremonitor', '^hwinfo', '^core ?temp', '^msiafterburner', '^aida64', '^gpu-?z'
 $tempTips = @(
     'LibreHardwareMonitor is open, but not sharing. Turn on Options > Remote Web Server > Run',
@@ -729,8 +729,27 @@ function Read-Source([int]$n) {
     }
 }
 
+# PC Scanner Temps already worked out which one is right. Nothing if it stopped, or was just writing.
+function Read-OwnTemps {
+    foreach ($try in 1..3) {
+        $b = Read-Shared 'Global\PCScannerTemps'
+        if (-not $b) { return $null }
+        $lines = (Get-Letters $b 0 $b.Length) -split "`n"
+        if ($lines[0] -match '^PCST1 (\d+)$' -and $lines -ccontains "END $($Matches[1])") {
+            $f = $lines[1].Split('|')
+            $num = { param($t) $v = 0.0; if ([double]::TryParse($t, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$v) -and $v -gt 5 -and $v -lt 125) { $v } }
+            $age = ([datetime]::UtcNow - [datetime]'1970-01-01').TotalSeconds - [long]$f[0]
+            if ([math]::Abs($age) -gt 15) { return $null }
+            return @{ Cpu = (& $num $f[1]); Gpu = (& $num $f[2]); From = $tempNames[8] }
+        }
+        Start-Sleep -Milliseconds 5
+    }
+    return $null
+}
+
 # The CPU and graphics temperature from one of them, if it has them
 function Read-Temps([int]$n) {
+    if ($n -eq 8) { return Read-OwnTemps }
     $pairs = @(Read-Source $n)
     if (-not $pairs.Count) { return $null }
     return @{ Cpu = Pick-Temp $pairs $cpuNames; Gpu = Pick-Temp $pairs $gpuNames; From = $tempNames[$n] }
@@ -741,7 +760,7 @@ function Read-Temps([int]$n) {
 function Find-Temps {
     $best = $null; $second = $null   # the second one only knows the graphics card
     $running = @(Get-Process | ForEach-Object { $_.ProcessName } | Select-Object -Unique)
-    foreach ($n in 0..6) {
+    foreach ($n in 8, 0, 1, 2, 3, 4, 5, 6) {
         $script:tempFound[$n] = 0
         $open = $n -gt 5 -or @($running -match $tempPrograms[$n]).Count
         if (-not $open) { continue }
@@ -805,7 +824,7 @@ function Start-TempScan {
 }
 
 # For the start-up screen on the Flipper: which one it is, and how it hands over the temperatures
-$tempWays = 'LibreHardware web', 'HWiNFO memory', 'Core Temp memory', 'Afterburner memory', 'AIDA64 memory', 'GPU-Z memory', 'HP or Dell WMI', 'Windows ACPI'
+$tempWays = 'LibreHardware web', 'HWiNFO memory', 'Core Temp memory', 'Afterburner memory', 'AIDA64 memory', 'GPU-Z memory', 'HP or Dell WMI', 'Windows ACPI', 'PC Scanner Temps'
 function Get-TempLine {
     $n = [Array]::IndexOf($tempNames, ("$script:tempFrom" -split ' \(')[0])
     return 'Q,' + $(if ($n -ge 0) { $tempWays[$n] } else { '-' })
@@ -814,8 +833,8 @@ function Get-TempLine {
 # For the log: what each of them said
 function Get-TempReport {
     $words = 'not here', 'works', 'open, but no CPU temperature', 'made up, never changes'
-    $from = if ($script:tempFound[0..6] -contains 1) { $tempNames[$script:monitor] } elseif ($script:tempFound[7] -eq 1) { 'Windows' } else { 'nothing' }
-    $list = foreach ($n in 0..7) { if ($script:tempFound[$n]) { "$($tempNames[$n]): $($words[$script:tempFound[$n]])" } }
+    $from = if ($script:tempFound[0..6 + 8] -contains 1) { $tempNames[$script:monitor] } elseif ($script:tempFound[7] -eq 1) { 'Windows' } else { 'nothing' }
+    $list = foreach ($n in 8, 0, 1, 2, 3, 4, 5, 6, 7) { if ($script:tempFound[$n]) { "$($tempNames[$n]): $($words[$script:tempFound[$n]])" } }
     return "CPU temperature from ${from}$(if ($list) { ' | ' + ($list -join ' | ') })"
 }
 
@@ -823,7 +842,7 @@ function Get-TempReport {
 function Get-TempTip {
     if ($script:tempFound -contains 1) { return '' }
     foreach ($n in 0..5) { if ($script:tempFound[$n] -eq 2) { return $tempTips[$n] } }
-    return 'Windows does not know the real CPU temperature on this PC. Install Core Temp or LibreHardwareMonitor and leave it open'
+    return 'Windows does not know the real CPU temperature on this PC. Right-click the orange gauge and pick Real temperatures to fix that'
 }
 
 $script:slow = @{}   # things that barely change, read every 5th time
@@ -1505,12 +1524,12 @@ function Start-Worker {
     $space.ApartmentState = 'MTA'
     $space.Open()
     foreach ($v in 'nvidia', 'cpuInfo', 'None', 'shared', 'zoneSeen', 'cs', 'tempNames', 'tempPrograms', 'cpuNames', 'gpuNames') { $space.SessionStateProxy.SetVariable($v, (Get-Variable $v -ValueOnly)) }
-    $parts = foreach ($n in 'Int', 'Pick-Temp', 'Add-Sensors', 'Test-Zone', 'Read-Monitor', 'Read-Zones', 'Read-Temps', 'Read-Source', 'Read-Shared', 'Get-Letters', 'New-Temp', 'Find-Temps', 'Mark', 'Stop-Nvidia', 'Read-Nvidia', 'Read-All') {
+    $parts = foreach ($n in 'Int', 'Pick-Temp', 'Add-Sensors', 'Test-Zone', 'Read-Monitor', 'Read-Zones', 'Read-Temps', 'Read-OwnTemps', 'Read-Source', 'Read-Shared', 'Get-Letters', 'New-Temp', 'Find-Temps', 'Mark', 'Stop-Nvidia', 'Read-Nvidia', 'Read-All') {
         "function $n {$((Get-Command $n -CommandType Function).Definition)}"
     }
     $start = @'
 $ErrorActionPreference = 'SilentlyContinue'
-$script:monitor = $null; $script:monitorCheck = 0; $script:tempFound = @(0) * 8; $script:slow = @{}; $script:smi = $null; $script:smiLine = ''
+$script:monitor = $null; $script:monitorCheck = 0; $script:tempFound = @(0) * 9; $script:slow = @{}; $script:smi = $null; $script:smiLine = ''
 $script:smiAge = [Diagnostics.Stopwatch]::StartNew()
 $tick = 0
 try {
@@ -1598,6 +1617,8 @@ if ($Background) {
             else { Remove-Item -LiteralPath $noCheckFile }
             $this.Checked = -not $this.Checked
         })
+        $tempsApp = Join-Path $PSScriptRoot 'Temps\PC Scanner Temps.exe'
+        if (Test-Path -LiteralPath $tempsApp) { $menu.Items.Add('Real temperatures...').add_Click({ Start-Process -FilePath $tempsApp }) }
         $menu.Items.Add('Stop PC Scanner').add_Click({ $script:stop = $true })
         $script:icon = New-Object Windows.Forms.NotifyIcon
         $script:icon.Icon = [Drawing.Icon]::FromHandle($picture.GetHicon())

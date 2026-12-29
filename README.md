@@ -158,6 +158,7 @@ To look for one right away, right-click the orange gauge near the clock and pick
 
 | Version | |
 |---|---|
+| **6.9** | PC Scanner Temps: reads the real CPU sensor by itself, no other program needed. New, so tell me if it doesn't work on your PC |
 | **6.8** | The start-up screen always shows everything, also right after an update |
 | **6.7** | Finds the real CPU temperature: reads LibreHardwareMonitor, HWiNFO, Core Temp, MSI Afterburner, AIDA64 and GPU-Z, spots fake sensors, and shows the source on the start-up screen |
 | **6.6** | A picture and a description for the mod in BeamNG's Mods menu |
@@ -205,7 +206,8 @@ Open an [issue](https://github.com/fadedking007/pc-scanner/issues) and say what 
 
 ## Good to know
 
-- **CPU temperature:** Windows doesn't let normal programs read the CPU's own sensor, and on many desktops the one it does share is made up and never changes. So PC Scanner looks for a program that has the real one: LibreHardwareMonitor, HWiNFO, Core Temp, MSI Afterburner, AIDA64 or GPU-Z, and the sensors of some HP and Dell office PCs. Leave one of them open and PC Scanner uses it by itself. The start-up screen on the Flipper shows which one. If there's none, it says "no temp" instead of a wrong number.
+- **CPU temperature:** Windows doesn't let normal programs read the CPU's own sensor, and on many desktops the one it does share is made up and never changes. To get the real one, right-click the orange gauge near the clock, pick **Real temperatures...** and click **Turn on**. Windows asks for permission once, because it downloads and installs the [PawnIO](https://pawnio.eu) driver. It then runs in the background and starts with Windows. You can turn it off in the same window.
+- **Rather not?** PC Scanner also uses LibreHardwareMonitor, HWiNFO, Core Temp, MSI Afterburner, AIDA64 or GPU-Z if one of them is open, and the sensors of some HP and Dell office PCs. The start-up screen on the Flipper shows where the temperature comes from. If there's no real one, it says "no temp" instead of a wrong number.
   - [Core Temp](https://www.alcpu.com/CoreTemp/) works without changing anything.
   - **LibreHardwareMonitor** needs **Options > Remote Web Server > Run**, **HWiNFO** needs **Shared Memory Support**, **MSI Afterburner** needs **CPU temperature** in its Monitoring settings, and **AIDA64** needs **shared memory** under External Applications.
 - **Speed limits and the mini map** come from the roads that BeamNG's traffic uses. Some dirt paths are missing, and the limits may not match the signs in the game.
@@ -216,7 +218,8 @@ Open an [issue](https://github.com/fadedking007/pc-scanner/issues) and say what 
 ## Is it safe?
 
 - It needs no admin rights, and your readings never leave your PC and Flipper.
-- The only thing it uses the internet for is updates. It gets them from this GitHub page, checks that the download matches, and always asks first.
+- **PC Scanner Temps** is the one exception, and it's off until you turn it on. It needs admin rights and the PawnIO driver, because Windows guards the CPU's sensor. The part with those rights runs from Program Files, where ordinary programs can't change it, only reads sensors, and never uses the internet after the setup. The setup gets the driver from its official page and checks that it's the right file. The code is in `Source/PC Scanner Temps`. Windows may say "unknown publisher", because the app isn't signed.
+- Apart from that driver, the only thing it uses the internet for is updates. It gets them from this GitHub page, checks that the download matches, and always asks first.
 - The Flipper can only ask the PC for seven things: restart, open Storage, Power or Battery settings, open Task Manager, stop the program, or install an update. A restart needs a long press.
 - To notice games, it asks Windows for the file name of the program in front. It never touches the game itself. For Roblox, it also looks in Roblox's own log on your PC for lines about joining and leaving a game.
 - For the screen saver, it asks Windows how many seconds ago the mouse or keyboard was used. It never sees what you type.
