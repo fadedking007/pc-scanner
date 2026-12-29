@@ -457,7 +457,7 @@ static void page_game(Canvas* c, const Pc* p) {
             canvas_set_color(c, ColorBlack);
         }
         if(sheet + 1 < sheets) { // the last one is about the PC
-            trip_draw(c, p, sheet);
+            (p->zt.id == g->id ? zomb_trip_draw : trip_draw)(c, p, sheet);
             return;
         }
     }
@@ -671,7 +671,7 @@ static void page_settings(Canvas* c, const Pc* p) {
     // By setting, in the order of the list in pc.h
     static const char* const names[SetRows] = {
         "Backlight", "Dark screen", "Temps in", "Auto-flip", "Warnings", "- Buzz", "- Flash", "- Message",
-        "- Red light", "- CPU temp", "- GPU temp", "- CPU use", "- GPU use", "Boot screen", "Game mode", "Speed in", "Shift light", "Codes return", "Low battery", "Tach shake", "Crash shake", "Coordinates", "Speed limit", "Screen saver", "Starts after", "Turn alerts", "Route opens map", "Brakes hot at", "Brakes critical", "Brake alerts", "Lean and bumps", "Cracked screen", "Fire on screen", "Water on screen", "Smoke and leaks", "Opens by itself", "Alerts", "- Health below", "- Hunger from", "- Thirst from", "- Tired from", "Tips", "Test warning", "Show it now"};
+        "- Red light", "- CPU temp", "- GPU temp", "- CPU use", "- GPU use", "Boot screen", "Game mode", "Speed in", "Shift light", "Codes return", "Low battery", "Tach shake", "Crash shake", "Coordinates", "Speed limit", "Screen saver", "Starts after", "Turn alerts", "Route opens map", "Brakes hot at", "Brakes critical", "Brake alerts", "Lean and bumps", "Cracked screen", "Fire on screen", "Water on screen", "Smoke and leaks", "Opens by itself", "Alerts", "- Health below", "- Hunger from", "- Thirst from", "- Tired from", "Tips", "Smart Swap", "- Flash light", "Test warning", "Show it now"};
     static const char* const folders[FOLDERS] = {"Screen", "PC and games", "BeamNG", "Zomboid", "PC warnings"};
     static const char* const titles[FOLDERS + 1] = {"SETTINGS", "SCREEN", "PC", "BEAMNG", "ZOMBOID", "WARNINGS"};
     char t[40];

@@ -31,7 +31,7 @@
 #define OLD_FILE APP_DATA_PATH("previous.fap")
 #define SETTINGS_PATH APP_DATA_PATH("settings.bin")
 #define SETTINGS_MAGIC 0x5C
-#define SETTINGS_VERSION 17
+#define SETTINGS_VERSION 18
 #define SETTINGS_V1_SIZE 13 // before the start-up screen was added
 #define SETTINGS_V2_SIZE 14 // before game mode was added
 #define SETTINGS_V3_SIZE 17 // before codes could be cleared
@@ -46,6 +46,7 @@
 #define SETTINGS_V14_SIZE 31 // before the cracks
 #define SETTINGS_V15_SIZE 32 // before the fire and water
 #define SETTINGS_V16_SIZE 35 // before Project Zomboid
+#define SETTINGS_V17_SIZE 42 // before Smart Swap
 #define CLEARED_PATH APP_DATA_PATH("cleared.bin")
 
 static const NotificationMessage message_dim_on = {
@@ -53,6 +54,13 @@ static const NotificationMessage message_dim_on = {
     .data.led.value = 0x30,
 };
 static const NotificationSequence sequence_dim_on = {&message_dim_on, NULL};
+
+// The light, in the order of Led
+static const NotificationSequence led_red = {&message_red_255, &message_green_0, &message_blue_0, &message_do_not_reset, NULL};
+static const NotificationSequence led_yellow = {&message_red_255, &message_green_255, &message_blue_0, &message_do_not_reset, NULL};
+static const NotificationSequence led_purple = {&message_red_255, &message_green_0, &message_blue_255, &message_do_not_reset, NULL};
+static const NotificationSequence led_blue = {&message_red_0, &message_green_0, &message_blue_255, &message_do_not_reset, NULL};
+static const NotificationSequence* const leds[] = {&sequence_reset_rgb, &led_red, &led_yellow, &led_purple, &led_blue};
 
 // 0 always on, 1 dim, 2 whatever the Flipper normally does
 static void set_light(NotificationApp* notify, uint8_t* now, uint8_t want) {
@@ -371,6 +379,7 @@ int32_t pc_scanner_app(void* arg) {
     memcpy(saved, app->pc.set, sizeof(saved));
     if((saved_struct_load(
             SETTINGS_PATH, saved, sizeof(saved), SETTINGS_MAGIC, SETTINGS_VERSION) ||
+        saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V17_SIZE, SETTINGS_MAGIC, 17) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V16_SIZE, SETTINGS_MAGIC, 16) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V15_SIZE, SETTINGS_MAGIC, 15) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V14_SIZE, SETTINGS_MAGIC, 14) ||
@@ -449,7 +458,8 @@ int32_t pc_scanner_app(void* arg) {
 
     uint16_t api_major, api_minor;
     furi_hal_info_get_api_version(&api_major, &api_minor);
-    bool running = true, was_red = false;
+    bool running = true;
+    uint8_t was_led = LedOff;
     uint8_t buzzes = 0;
     uint32_t warned = 0;
     uint32_t last_good = 0, last_drive = 0, last_battery = 0, last_shake = 0, last_fx = 0;
@@ -573,6 +583,8 @@ int32_t pc_scanner_app(void* arg) {
         bool buzz = pulse && p->set[SetBuzz];
         if(pulse) buzzes++;
         bool red = (warning && p->set[SetRed]) || (p->live && drive_flash(p));
+        zomb_swap(p);
+        uint8_t led = red ? LedRed : zomb_led(p);
         bool ping = (p->game.ping && p->live) || p->low_ping || ((p->drive.nav.ping || p->drive.brakes.ping || p->z.ping) && p->live);
         if(ping) p->game.ping = p->low_ping = p->drive.nav.ping = p->drive.brakes.ping = p->z.ping = false;
         uint8_t want_light = saver_dark(p) ? 3 : p->set[SetLight];
@@ -643,13 +655,12 @@ int32_t pc_scanner_app(void* arg) {
         if(wake || ping) notification_message(notify, &sequence_display_backlight_on);
         if(buzz) notification_message(notify, &sequence_double_vibro);
         if(ping) notification_message(notify, &sequence_single_vibro);
-        if(red != was_red)
-            notification_message(notify, red ? &sequence_set_only_red_255 : &sequence_reset_red);
-        was_red = red;
+        if(led != was_led) notification_message(notify, leds[led]);
+        was_led = led;
         if(step || got_key || pressed || drove || shook || burning || blinked || p->saver) view_port_update(vp);
     }
 
-    notification_message(notify, &sequence_reset_red);
+    notification_message(notify, &sequence_reset_rgb);
     set_light(notify, &light, 2);
     if(memcmp(quiet, app->pc.quiet, sizeof(quiet)) != 0)
         saved_struct_save(CLEARED_PATH, app->pc.quiet, sizeof(quiet), SETTINGS_MAGIC, 1);
