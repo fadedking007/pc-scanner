@@ -159,6 +159,7 @@ To look for one right away, right-click the orange gauge near the clock and pick
 
 | Version | |
 |---|---|
+| **7.4** | A sleeping graphics card shows its last temperature and use |
 | **7.3** | Boost is exactly what the game says |
 | **7.2** | The boost gauge goes below zero |
 | **7.1** | The gauge cluster shows boost, and has a small oil pressure gauge |

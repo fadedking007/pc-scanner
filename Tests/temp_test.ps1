@@ -92,6 +92,11 @@ Reset; $z = Run (@(, @(8, @{ TZ = 60 })) + @(, @(5, @{ TZ = 53 }))); Check 'the 
 $a = $code.IndexOf('function Read-App('); . ([scriptblock]::Create($code.Substring($a, $code.IndexOf("`n}", $a) + 2 - $a)))
 $x = foreach ($hello in 'PCSCAN3 87 6.8 new', 'PCSCAN3 87 6.8 map0 new page=0', 'PCSCAN3 87 6.8 map0', 'PCSCAN3 87 6.6 brk', '') { $script:nameWant = $false; Read-App $hello; "$([int]$script:nameWant)" }; Check 'the app asks for the names' "$x $($script:app.Version)" '1 1 0 0 0 6.6'
 
+# What the graphics card did last
+$a = $code.IndexOf('$gpuFile = Join-Path'); $part2 = $code.Substring($a, $code.IndexOf('# For the log: what each', $a) - $a).Replace('$PSScriptRoot', '([IO.Path]::GetTempPath())'); $file = Join-Path ([IO.Path]::GetTempPath()) 'gpu_last.txt'; Remove-Item -LiteralPath $file
+. ([scriptblock]::Create($part2)); $x = @(Get-GpuLine); Set-GpuLast @{ GpuTemp = 71; Gpu = 88 }; Set-GpuLast @{ GpuTemp = 46; Gpu = 0.4 }; $x += "$(Test-Path -LiteralPath $file)"; Set-GpuLast @{ GpuTemp = -1; Gpu = 0 }; $x += Get-GpuLine; . ([scriptblock]::Create($part2)); $x += Get-GpuLine; [IO.File]::WriteAllText($file, 'junk'); . ([scriptblock]::Create($part2)); $x += Get-GpuLine; Remove-Item -LiteralPath $file
+Check 'the last GPU numbers are kept, also after a restart' "$x" 'g,0,0 False g,46,88 g,46,88 g,0,0'
+
 # The second worker, which reads while you drive, needs every one of these too
 $a = $code.IndexOf('function Start-Worker'); $part = $code.Substring($a, $code.IndexOf("`n}", $a) - $a)
 $need = 'Test-Zone', 'Read-Monitor', 'Read-Zones', 'Read-Temps', 'Read-OwnTemps', 'Read-Source', 'Read-Shared', 'Get-Letters', 'New-Temp', 'Find-Temps', 'Pick-Temp', 'Add-Sensors', 'zoneSeen', 'cs', 'tempNames', 'tempPrograms', 'cpuNames', 'gpuNames' | Where-Object { $part -notlike "*'$_'*" }

@@ -35,8 +35,8 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '7.3'
-$appVersion = '7.3'   # the Flipper app that comes with it. It only changes when the app does
+$version = '7.4'
+$appVersion = '7.4'   # the Flipper app that comes with it. It only changes when the app does
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
 # Only one copy at a time
@@ -829,6 +829,24 @@ function Get-TempLine {
     $n = [Array]::IndexOf($tempNames, ("$script:tempFrom" -split ' \(')[0])
     return 'Q,' + $(if ($n -ge 0) { $tempWays[$n] } else { '-' })
 }
+
+# What the graphics card did before it fell asleep. It's kept in a file, because it can sleep for days.
+$gpuFile = Join-Path $PSScriptRoot 'gpu_last.txt'
+$script:gpuTemp = 0; $script:gpuUse = 0
+$script:gpuSaved = try { [IO.File]::ReadAllText($gpuFile) } catch { '' }
+if ($script:gpuSaved -match '^(\d{1,3}),(\d{1,3})$') { $script:gpuTemp = [int]$Matches[1]; $script:gpuUse = [int]$Matches[2] }
+
+function Set-GpuLast($r) {
+    if ($r.GpuTemp -gt 0) { $script:gpuTemp = [int]$r.GpuTemp }
+    if ($r.Gpu -ge 1) { $script:gpuUse = [int]$r.Gpu }
+    $now = "$($script:gpuTemp),$($script:gpuUse)"
+    # Only written once it's asleep, so not every second
+    if ($r.GpuTemp -gt 0 -or $now -eq $script:gpuSaved -or -not $script:gpuTemp) { return }
+    $script:gpuSaved = $now
+    try { [IO.File]::WriteAllText($gpuFile, $now) } catch { }
+}
+
+function Get-GpuLine { return "g,$($script:gpuTemp),$($script:gpuUse)" }
 
 # For the log: what each of them said
 function Get-TempReport {
@@ -1773,11 +1791,12 @@ while (-not $script:stop) {
         elseif (-not $r) { $r = @{} }
     } else { $r = Read-All $tick }
     Add-GameReading $r
+    Set-GpuLast $r
     $values = foreach ($k in $order) { [math]::Max($None, (Int $r[$k])) }
     $lines = @('S,' + ($values -join ','))
     if ($script:nameWant -or ($tick % 15 -eq 0 -and ($tick -eq 0 -or -not $driving))) {
         $script:nameWant = $false
-        $lines = @(('H,' + (Clean $cs.Name 20)), ('C,' + (Clean $cpuInfo.Name 26)), ('G,' + (Clean $card.Name 26)), (Get-TempLine)) + $lines
+        $lines = @(('H,' + (Clean $cs.Name 20)), ('C,' + (Clean $cpuInfo.Name 26)), ('G,' + (Clean $card.Name 26)), (Get-TempLine), (Get-GpuLine)) + $lines
     }
     $idleLine = Get-IdleLine $tick
     if ($idleLine) { $lines += $idleLine }

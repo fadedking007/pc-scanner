@@ -152,6 +152,31 @@ static const char* no_temp(const Pc* p, bool gpu) {
     return gpu && v[VGpu] == 0 && v[VGpuWatts] >= 0 && v[VGpuWatts] < 5 ? "asleep" : "no temp";
 }
 
+static bool gpu_asleep(const Pc* p) {
+    return p->v[VGpuTemp] == NONE && no_temp(p, true)[0] == 'a';
+}
+
+// "last 115F 23%" for a sleeping graphics card, shorter if there's less room. Nothing if it was never awake.
+static const char* gpu_last(Canvas* c, const Pc* p, char* t, size_t n, bool cel, int width) {
+    char temp[12] = "", use[12] = "";
+    if(p->gpu_temp != NONE) snprintf(temp, sizeof(temp), "%ld%c", (long)(cel ? p->gpu_temp : fahr(p->gpu_temp)), cel ? 'C' : 'F');
+    if(p->gpu_use != NONE) snprintf(use, sizeof(use), "%s%ld%%", *temp ? " " : "", (long)p->gpu_use);
+    if(!*temp && !*use) return "";
+    snprintf(t, n, "last %s%s", temp, use);
+    if((int)canvas_string_width(c, t) > width) snprintf(t, n, "%s%s", temp, use);
+    return t;
+}
+
+// Little Zs that float up, one after the other
+static void snore(Canvas* c, const Pc* p, int x, int y) {
+    int n = p->frame / 6 % 4;
+    canvas_set_font(c, FontSecondary);
+    if(n > 0) canvas_draw_str(c, x, y, "z");
+    if(n > 1) canvas_draw_str(c, x + 6, y - 4, "z");
+    canvas_set_font(c, FontPrimary);
+    if(n > 2) canvas_draw_str(c, x + 12, y - 8, "Z");
+}
+
 static void gauge(Canvas* c, const Pc* p, int cx, const char* name, float needle, int32_t use, int32_t temp, int limit) {
     char t[40];
     const int cy = 41, r = 26;
@@ -178,6 +203,14 @@ static void gauge(Canvas* c, const Pc* p, int cx, const char* name, float needle
     canvas_draw_disc(c, cx, cy, 2);
     canvas_set_font(c, FontPrimary);
     canvas_draw_str(c, cx - 28, 53, name);
+    const bool asleep = name[0] == 'G' && gpu_asleep(p);
+    if(asleep) {
+        canvas_set_font(c, FontSecondary);
+        right(c, cx + 29, 53, "asleep");
+        mid(c, cx, 63, gpu_last(c, p, t, sizeof(t), true, 60));
+        snore(c, p, cx - 8, cy - 5);
+        return;
+    }
     right(c, cx + 29, 53, num(t, sizeof(t), use, "%"));
     canvas_set_font(c, FontSecondary);
     if(temp == NONE)
@@ -206,8 +239,24 @@ static void thermo(Canvas* c, const Pc* p, int y, const char* name, int32_t v, i
     canvas_set_font(c, FontBigNumbers);
     if(v == NONE) {
         canvas_set_font(c, FontSecondary);
-        bool asleep = no_temp(p, name[0] == 'G')[0] == 'a';
-        canvas_draw_str(c, 28, y + 11, asleep ? "Asleep, nothing to cool" : "This PC doesn't share it");
+        if(name[0] != 'G' || !gpu_asleep(p)) {
+            canvas_draw_str(c, 28, y + 11, "This PC doesn't share it");
+            return;
+        }
+        // What it was, if that's known
+        char temp[24] = "", use[12] = "";
+        if(p->gpu_temp != NONE && p->set[SetTemps] == 0)
+            snprintf(temp, sizeof(temp), "%dF/%ldC", fahr(p->gpu_temp), (long)p->gpu_temp);
+        else if(p->gpu_temp != NONE)
+            degrees(p, temp, sizeof(temp), p->gpu_temp);
+        if(p->gpu_use != NONE) snprintf(use, sizeof(use), "%s%ld%%", *temp ? " at " : "", (long)p->gpu_use);
+        const bool any = *temp || *use;
+        canvas_draw_str(c, 28, y + (any ? 8 : 11), "Asleep, nothing to cool");
+        if(any) {
+            snprintf(t, sizeof(t), "Last %s%s", temp, use);
+            if(canvas_string_width(c, t) > 99 && *temp) snprintf(t, sizeof(t), "Last %s, %s", temp, use + 4); // without " at "
+            canvas_draw_str(c, 28, y + 20, t);
+        }
         return;
     }
     bool cel = p->set[SetTemps] == 2;
@@ -331,6 +380,13 @@ static void game_side(Canvas* c, const Pc* p, int x, const char* name, int32_t t
     char t[24];
     bool cel = p->set[SetTemps] == 2;
     canvas_draw_str(c, x, 31, name);
+    if(name[0] == 'G' && gpu_asleep(p)) {
+        right(c, x + 61, 31, "asleep");
+        const char* last = gpu_last(c, p, t, sizeof(t), cel, 61);
+        canvas_draw_str(c, x, 41, *last ? last : "0%");
+        bar(c, x, 44, 61, 7, use, NONE);
+        return;
+    }
     canvas_draw_str(c, x, 41, num(t, sizeof(t), use, "%"));
     if(temp == NONE)
         right(c, x + 60, 38, no_temp(p, name[0] == 'G'));

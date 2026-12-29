@@ -337,7 +337,7 @@ function Remove-All {
         if ((Test-Path -LiteralPath $temps) -and -not (Test-Path -LiteralPath (Join-Path $env:ProgramFiles 'PC Scanner Temps'))) { Remove-Item -LiteralPath $temps -Recurse -Force }
         $extra = Join-Path $program 'update'
         if (Test-Path -LiteralPath $extra) { Remove-Item -LiteralPath $extra -Recurse -Force }
-        foreach ($n in @('PC_Scanner.ps1', 'PC_Scanner_log.txt', 'link.txt', 'updating.txt', 'no_update_checks.txt', 'installed.txt', 'temp_tip.txt', 'pc_scanner_parts.txt') + $builds.Values) {
+        foreach ($n in @('PC_Scanner.ps1', 'PC_Scanner_log.txt', 'link.txt', 'updating.txt', 'no_update_checks.txt', 'installed.txt', 'temp_tip.txt', 'gpu_last.txt', 'pc_scanner_parts.txt') + $builds.Values) {
             $f = Join-Path $program $n
             if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f }
         }

@@ -5,7 +5,7 @@
 void pc_init(Pc* p) {
     memset(p, 0, sizeof(*p));
     for(int i = 0; i < VCount; i++) p->v[i] = p->peak[i] = NONE;
-    p->battery = NONE;
+    p->battery = p->gpu_temp = p->gpu_use = NONE;
     pc_defaults(p);
 }
 
@@ -118,6 +118,13 @@ bool pc_parse(Pc* p, char* line) {
     case 'G':
         pc_copy(p->gpu, s, sizeof(p->gpu));
         return false;
+    case 'g': { // what the graphics card did last, in case it was asleep already when the app was opened
+        int32_t temp, use;
+        if(!pc_read_int(&s, &temp) || *s++ != ',' || !pc_read_int(&s, &use) || *s) return false;
+        if(p->gpu_temp == NONE && temp > 0 && temp <= 125) p->gpu_temp = temp;
+        if(p->gpu_use == NONE && use > 0 && use <= 100) p->gpu_use = use;
+        return false;
+    }
     case 'Q': // how it gets its temperatures
         pc_copy(p->temps, s, sizeof(p->temps));
         return false;
@@ -233,6 +240,8 @@ bool pc_parse(Pc* p, char* line) {
     if(v[VCpuTemp] > 125) v[VCpuTemp] = NONE; // sensor nonsense
     if(v[VGpuTemp] > 125) v[VGpuTemp] = NONE;
     memcpy(p->v, v, sizeof(v));
+    if(v[VGpuTemp] > 0) p->gpu_temp = v[VGpuTemp];
+    if(v[VGpu] > 0) p->gpu_use = v[VGpu];
     for(int i = 0; i < VCount; i++)
         if(v[i] > p->peak[i]) p->peak[i] = v[i];
 

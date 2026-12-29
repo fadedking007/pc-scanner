@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "7.3"
+#define APP_VERSION "7.4"
 // How long the start-up screen stays, in tenths of a second, about. A bit longer with the line about temperatures.
 #define BOOT_FRAMES(p) ((p)->temps[0] ? 44 : 38)
 #define PAGES 10
@@ -439,6 +439,7 @@ typedef struct {
     bool booting, sweep;
     uint32_t boot_frame;
     uint8_t boot_wait; // how long it has waited for the names, in frames
+    int32_t gpu_temp, gpu_use; // the last ones before the graphics card fell asleep, or NONE
     char temps[24]; // how the PC gets its temperatures, "-" if it can't, or empty if it never said
 } Pc;
 
