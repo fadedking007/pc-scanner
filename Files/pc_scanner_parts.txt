@@ -2,13 +2,13 @@ air.c,2418,19764
 ble_serial.c,4427,5078
 ble_serial.h,1856,45931
 brake.c,7311,12258
-cluster.c,9076,35003
+cluster.c,9211,716
 drive.c,42612,45723
 icon.png,93,24812
 map.c,9847,38033
 nav.c,10969,29676
 pc.c,16802,57858
-pc.h,19694,9977
+pc.h,19694,20761
 pc_scanner.c,29406,12909
 saver.c,8989,49821
 ui.c,34845,42725

@@ -48,11 +48,12 @@ Dial cluster_dial(const Pc* p, int which, bool metric) {
         g.never = !(e->v[EFlags] & 2);
         if(g.never) return g;
         const int32_t kpa = e->v[EBoost];
-        const float top = e->boost > 414 ? 830 : e->boost > 207 ? 414 : 207, low = 103; // from -15 up to 30, 60 or 120 psi
+        const float top = e->boost > 414 ? 830 : e->boost > 207 ? 414 : 207, low = 41; // from -6 up to 30, 60 or 120 psi
         g.full = (kpa + low) / (top + low);
         g.zero = low / (top + low);
-        g.v = (metric ? kpa : kpa * 145 / 100) / 10; // 1/10 bar, or psi
-        g.tenths = metric;
+        const int32_t tenths = lroundf(metric ? kpa / 10.0f : kpa * 1.450377f); // 1/10 bar or psi
+        g.tenths = metric || (tenths > -100 && tenths < 100);
+        g.v = g.tenths ? tenths : (tenths + (tenths < 0 ? -5 : 5)) / 10;
     } else {
         g.low = true;
         g.red = 0.12f;
@@ -180,7 +181,7 @@ void cluster_draw(Canvas* c, const Pc* p) {
         canvas_draw_frame(c, 31, 53, 10, 4);
         canvas_draw_box(c, 32, 54, full > 8 ? 8 : full, 2);
         if(metric) snprintf(s, sizeof(s), "*%ld.%ld", (long)(kpa + 5) / 100, (long)(kpa + 5) / 10 % 10);
-        else snprintf(s, sizeof(s), "*%ld", (long)kpa * 145 / 1000);
+        else snprintf(s, sizeof(s), "*%ld", lroundf(kpa * 0.1450377f));
         tiny(c, 36, 59, s);
     }
     // The gear, and the power next to it once there's some
