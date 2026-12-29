@@ -1,6 +1,7 @@
 #include "pc.h"
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // The gauge cluster: a big dial for the revs with the speed in it, and four small ones around it.
@@ -14,12 +15,19 @@ void engine_line(Pc* p, const char* s) {
         s++;
     }
     memcpy(e->v, v, sizeof(v));
+    if(v[EBoost] > e->boost) e->boost = v[EBoost];
     e->when = p->drive.clock;
     e->known = true;
 }
 
 bool engine_fresh(const Pc* p) {
     return p->drive.engine.known && p->drive.clock - p->drive.engine.when < 3000;
+}
+
+// Hardly any oil pressure while the engine runs
+bool engine_oil_low(const Pc* p) {
+    const int32_t* v = p->drive.engine.v;
+    return engine_fresh(p) && (v[EFlags] & 1) && v[EOil] < 80 && p->drive.v[DRpm] > 500;
 }
 
 // What each small dial shows. v is NONE if nobody knows.
@@ -31,18 +39,17 @@ Dial cluster_dial(const Pc* p, int which, bool metric) {
         int32_t c = d->v[which == DialWater ? DWater : DOil], from = 40, to = which == DialWater ? 130 : 160, red = which == DialWater ? 112 : 135;
         g.full = (float)(c - from) / (to - from);
         g.red = (float)(red - from) / (to - from);
-        g.bad = c >= red;
+        g.bad = c >= red || (which == DialOil && engine_oil_low(p));
         g.v = cel ? c : c * 9 / 5 + 32;
-        g.unit = cel ? "C" : "F";
-    } else if(which == DialPressure) {
+    } else if(which == DialBoost) {
         const Engine* e = &d->engine;
-        g.low = true;
-        g.red = 0.12f;
-        g.unit = metric ? "BAR" : "PSI";
-        if(!engine_fresh(p) || !(e->v[EFlags] & 1)) return g;
-        g.full = e->v[EOil] / 690.0f; // up to 100 psi
-        g.bad = e->v[EOil] < 80 && d->v[DRpm] > 300;
-        g.v = metric ? (e->v[EOil] + 5) / 10 : e->v[EOil] * 145 / 1000; // 1/10 bar or psi
+        g.red = 1;
+        if(!engine_fresh(p)) return g;
+        g.never = !(e->v[EFlags] & 2);
+        if(g.never) return g;
+        const int32_t kpa = e->v[EBoost];
+        g.full = (float)kpa / (e->boost > 414 ? 830 : e->boost > 207 ? 414 : 207); // up to 30, 60 or 120 psi
+        g.v = (metric ? kpa : kpa * 145 / 100) / 10; // 1/10 bar, or psi
         g.tenths = metric;
     } else {
         g.low = true;
@@ -50,7 +57,6 @@ Dial cluster_dial(const Pc* p, int which, bool metric) {
         g.full = d->v[DFuel] / 100.0f;
         g.bad = d->v[DFuel] < 12;
         g.v = d->v[DFuel];
-        g.unit = "%";
     }
     g.full = g.full < 0 ? 0 : g.full > 1 ? 1 : g.full;
     return g;
@@ -63,10 +69,10 @@ int32_t engine_power(const Pc* p, bool metric) { // hp, or kW
 
 // ---- for the Flipper's screen ----
 
-// Letters of 3 by 5 dots, a row in every 3 bits
+// Letters of 3 by 5 dots, and a drop, a row in every 3 bits
 static void tiny(Canvas* c, int x, int y, const char* s) {
-    static const char names[] = "0123456789-.%ABCEFGHIKLMNOPRSTUW";
-    static const uint16_t dots[] = {075557, 026227, 071747, 071717, 055711, 074717, 074757, 071111, 075757, 075717, 000700, 000002, 051245, 075755, 065656, 074447,
+    static const char names[] = "*0123456789-./ABCEFGHIKLMNOPRSTUW";
+    static const uint16_t dots[] = {022777, 075557, 026227, 071747, 071717, 055711, 074717, 074757, 071111, 075757, 075717, 000700, 000002, 011244, 075755, 065656, 074447,
                                     074647, 074644, 074557, 055755, 072227, 055655, 044447, 057755, 065555, 075557, 075744, 065655, 074717, 072222, 055557, 055775};
     int w = strlen(s) * 4 - 1;
     x -= w / 2;
@@ -119,7 +125,7 @@ static void small_dial(Canvas* c, const Pc* p, int which, int cx, int cy, const 
     Dial g = cluster_dial(p, which, metric);
     canvas_draw_circle(c, cx, cy, 15);
     for(int i = 0; i <= 4; i++) mark(c, i / 4.0f, SMALL_FROM, SMALL_SPAN, cx, cy, i % 2 ? 13 : 12, 14);
-    band(c, g.low ? 0 : g.red, g.low ? g.red : 1, SMALL_FROM, SMALL_SPAN, cx, cy, 12.6f, 15); // red
+    if(g.red < 1) band(c, g.low ? 0 : g.red, g.low ? g.red : 1, SMALL_FROM, SMALL_SPAN, cx, cy, 12.6f, 15); // red
     if(g.v != NONE) {
         *eased += (g.full - *eased) * 0.35f;
         int x, y;
@@ -129,8 +135,8 @@ static void small_dial(Canvas* c, const Pc* p, int which, int cx, int cy, const 
     }
     if(g.bad && p->frame % 8 < 4) return; // the words blink
     char s[28];
-    if(g.v == NONE) snprintf(s, sizeof(s), "--");
-    else if(g.tenths) snprintf(s, sizeof(s), "%ld.%ld", (long)g.v / 10, (long)g.v % 10);
+    if(g.v == NONE) snprintf(s, sizeof(s), g.never ? "N/A" : "--");
+    else if(g.tenths) snprintf(s, sizeof(s), "%s%ld.%ld", g.v < 0 ? "-" : "", labs(g.v) / 10, labs(g.v) % 10);
     else snprintf(s, sizeof(s), "%ld", (long)g.v);
     tiny(c, cx, cy + 2, name);
     tiny(c, cx, cy + 8, s);
@@ -145,7 +151,7 @@ void cluster_draw(Canvas* c, const Pc* p) {
     char s[28];
     small_dial(c, p, DialWater, 15, 15, "H2O", metric, &eased[0]);
     small_dial(c, p, DialOil, 15, 48, "OIL", metric, &eased[1]);
-    small_dial(c, p, DialPressure, 112, 15, metric ? "BAR" : "PSI", metric, &eased[2]);
+    small_dial(c, p, DialBoost, 112, 15, "BOOST", metric, &eased[2]);
     small_dial(c, p, DialFuel, 112, 48, "FUEL", metric, &eased[3]);
     // The revs
     int32_t top = drive_dial_top(d), red = drive_red_from(d);
@@ -166,6 +172,14 @@ void cluster_draw(Canvas* c, const Pc* p) {
     clear_box(c, cx - w / 2 - 1, cy - 15, w + 2, 17);
     canvas_draw_str_aligned(c, cx, cy + 1, AlignCenter, AlignBottom, s);
     tiny(c, cx, cy + 4, metric ? "KMH" : "MPH");
+    if(engine_fresh(p) && (d->engine.v[EFlags] & 1) && !(engine_oil_low(p) && p->frame % 8 < 4)) { // oil pressure, up to 100 psi, with a little drop
+        int32_t kpa = d->engine.v[EOil], full = kpa * 8 / 690;
+        canvas_draw_frame(c, 31, 53, 10, 4);
+        canvas_draw_box(c, 32, 54, full > 8 ? 8 : full, 2);
+        if(metric) snprintf(s, sizeof(s), "*%ld.%ld", (long)(kpa + 5) / 100, (long)(kpa + 5) / 10 % 10);
+        else snprintf(s, sizeof(s), "*%ld", (long)kpa * 145 / 1000);
+        tiny(c, 36, 59, s);
+    }
     // The gear, and the power next to it once there's some
     if(drive_flash(p)) {
         canvas_draw_box(c, cx - 17, 43, 35, 11);

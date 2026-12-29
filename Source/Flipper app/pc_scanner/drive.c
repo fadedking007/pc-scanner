@@ -285,6 +285,7 @@ void extra_line(Pc* p, const char* s) {
     pc_copy(car, s, sizeof(car));
     if(strcmp(car, d->car) != 0) { // another car has another red line
         memcpy(d->car, car, sizeof(car));
+        d->engine.boost = 0;
         d->revs = 0;
         d->steady = 0;
         d->run = RunNone;

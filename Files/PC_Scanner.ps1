@@ -35,8 +35,8 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '7.0'
-$appVersion = '7.0'   # the Flipper app that comes with it. It only changes when the app does
+$version = '7.1'
+$appVersion = '7.1'   # the Flipper app that comes with it. It only changes when the app does
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
 # Only one copy at a time

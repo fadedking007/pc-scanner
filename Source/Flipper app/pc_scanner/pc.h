@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "7.0"
+#define APP_VERSION "7.1"
 // How long the start-up screen stays, in tenths of a second, about. A bit longer with the line about temperatures.
 #define BOOT_FRAMES(p) ((p)->temps[0] ? 44 : 38)
 #define PAGES 10
@@ -288,13 +288,14 @@ typedef enum {
 typedef struct {
     bool known;
     int32_t v[ECount];
+    int32_t boost; // the most so far, for the end of the dial
     uint32_t when;
 } Engine;
 
 typedef enum {
     DialWater,
     DialOil,
-    DialPressure,
+    DialBoost,
     DialFuel,
 } DialKind;
 
@@ -303,7 +304,7 @@ typedef struct {
     int32_t v;
     float full, red;
     bool low, bad, tenths;
-    const char* unit;
+    bool never; // this car doesn't have that
 } Dial;
 
 typedef struct {
@@ -547,6 +548,7 @@ void brake_line(Pc* p, const char* s);
 void engine_line(Pc* p, const char* s);
 bool engine_fresh(const Pc* p);
 int32_t engine_power(const Pc* p, bool metric);
+bool engine_oil_low(const Pc* p);
 Dial cluster_dial(const Pc* p, int which, bool metric);
 void cluster_draw(Canvas* c, const Pc* p);
 bool drive_metric(const Pc* p);
