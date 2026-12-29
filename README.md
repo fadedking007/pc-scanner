@@ -18,7 +18,7 @@ Like a car's OBD2 reader, but for your PC. Your Flipper shows live temperatures 
 ## Install
 
 1. Download **[PC-Scanner.zip](https://github.com/fadedking007/pc-scanner/raw/main/PC-Scanner.zip)** and unzip it.
-2. Plug in your Flipper and close qFlipper.
+2. Plug in your Flipper and close any apps that may be using your Flipper Zero.
 3. Double-click **INSTALL**.
 
 It sets up the PC program, the Flipper app and the BeamNG mod in one go, and skips anything you don't have. Windows may warn you about the file, because it isn't signed. If you're happy to run it, click **Run**, or **More info** and then **Run anyway**. The installer and the PC program are plain text, so you can read them first.
