@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "7.7"
+#define APP_VERSION "7.8"
 // How long the start-up screen stays, in tenths of a second, about. A bit longer with the line about temperatures.
 #define BOOT_FRAMES(p) ((p)->temps[0] ? 44 : 38)
 #define PAGES 10
@@ -315,6 +315,7 @@ typedef struct {
 #define CRACKS 5
 #define CRACK_SHARE 48 // how much of the damage shows, in %. More than this and the numbers get hard to read.
 #define CRACK_RAYS 5 // the fewest lines from one spot
+#define CRACK_REACH 40 // how far the biggest one goes, in dots
 #define CRACK_SPLIT 0.1f // how often one splits in two
 #define CRACK_RINGS 2
 
