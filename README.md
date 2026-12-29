@@ -2,18 +2,39 @@
 
 ![PC Scanner: navigation, car dashboard and PC monitor running side by side](Pictures/banner.gif)
 
-Like a car's OBD2 reader, but for your PC. Your Flipper shows live temperatures and usage, notices when you start a game, and turns into a working dashboard for BeamNG.drive, with a gauge cluster, shift light, mini map, brake temperatures and turn-by-turn navigation. It works over USB or Bluetooth.
+### Turn your Flipper into a working car dashboard and a live monitor for your PC.
 
-| | |
+**[⬇ Download PC-Scanner.zip](https://github.com/fadedking007/pc-scanner/raw/main/PC-Scanner.zip)** · [Install it in 3 steps](#install) · [Everything it does](#beamng-dashboard) · [What's new](#whats-new)
+
+Works over USB or Bluetooth, on Windows 10 and 11.
+
+## Drive with it
+
+Get in a car in **BeamNG.drive** and it wakes up by itself. It shakes when you launch, leans in the corners, and gets slammed around when you crash.
+
+| Launch it, crash it | Real navigation |
 |---|---|
-| **Your PC** | Live temperatures and usage, graphs, trouble codes with fixes, warnings |
-| **Any game** | Opens by itself while you play, and a recap when you quit |
-| **Real temperatures** | Finds the CPU's real sensor, and says where the number comes from |
-| **BeamNG** | Two tachometers, a gauge cluster with boost, shift light, speed limits, map, navigation, brakes, g-forces, race timer, car codes |
-| **The feel** | It shakes when you launch, leans in corners, and jumps when you land or crash |
-| **Extras** | Screen savers, and one-click updates for everything, even over Bluetooth |
+| ![A drive in BeamNG: launching, crashing and following the map](Pictures/demo.gif) | ![Driving a route with two stops](Pictures/navigation.gif) |
+| Speed, revs, gears and a shift light, straight from the car | It copies the route from the game's own map and guides you there |
 
-**[Download PC-Scanner.zip](https://github.com/fadedking007/pc-scanner/raw/main/PC-Scanner.zip)** · [How to install](#install) · [What it does](#what-it-does) · [Real temperatures](#real-temperatures) · [What's new](#whats-new) · [Report a problem](https://github.com/fadedking007/pc-scanner/issues)
+| Gauge cluster | Brakes that cook |
+|---|---|
+| ![Accelerating through the gears, then letting off the gas](Pictures/gauge-cluster.gif) | ![Brakes heating up until they're critical](Pictures/brakes.gif) |
+| Boost, oil, water, fuel and horsepower, all moving live | Every corner's temperature, from normal to hot to critical |
+
+| Feel the g-forces | Eight screens |
+|---|---|
+| ![G-force meter, with a crash](Pictures/g-force.gif) | ![The eight dashboard screens, in order](Pictures/dashboard-screens.png) |
+| With a graph, and your hardest crash | Flip through them while you drive |
+
+## Watch your PC
+
+No game? It's a live monitor for your PC, with trouble codes like a car's OBD2 reader. Start any game and it switches to game mode by itself.
+
+| Your PC, live | Game mode |
+|---|---|
+| ![Starting up, then the gauges, temperatures, system page and graphs](Pictures/your-pc.gif) | ![A game running, and the recap after it](Pictures/game.gif) |
+| Temperatures, usage, graphs, and codes with fixes | Temperatures while you play, and a recap when you quit |
 
 ## Install
 
@@ -29,19 +50,89 @@ Then open **Apps > USB > PC Scanner** on the Flipper.
 
 **For Bluetooth**, open the app, unplug the cable, and pair **PC Scan ...** in Windows Settings once. It uses the cable whenever that's plugged in, and goes back to Bluetooth when you pull it out.
 
-## How it works
-
-![BeamNG sends readings to your PC, your PC sends everything to the Flipper, and your button presses go back](Pictures/how-it-works.svg)
-
 ## The buttons
 
 ![Up and down: next screen or line. Left and right: next page. OK: open, change or reset. Hold OK: clear a code. Back: out of a folder or close.](Pictures/buttons.svg)
 
-## What it does
+## How it works
+
+![BeamNG sends readings to your PC, your PC sends everything to the Flipper, and your button presses go back](Pictures/how-it-works.svg)
+
+## BeamNG dashboard
+
+It shows up by itself while BeamNG is open. Press up and down to switch screens. What you need while driving comes first, and it goes around in a circle, so the codes are one press up from the first one.
+
+- **Two tachometers** with speed, gear and warning lights. They shake when you accelerate hard, and get slammed around when you crash.
+- **Lean and bumps.** The whole dash moves with the g-forces, see below.
+- **Shift light** set to each car's real redline. It flashes faster as you get closer to the limiter.
+- **Speed limit** of the road you're on. The sign flashes when you're speeding, and stays dark from 20 mph over.
+- **Mini map** of the roads around you. It turns with the car and zooms out as you go faster. You can add coordinates.
+- **Brake temperatures** for all four corners, see below.
+- **Gauge cluster** like in a real car, see below.
+- **G-force meter** with a graph and your hardest crash.
+- **Car codes** for what's broken. Clear them one at a time or all at once. They come back after 2 minutes unless you fix the car.
+- **Timers** for 0-60 and the quarter mile.
+
+![Clearing car codes one at a time, then all at once](Pictures/car-codes.gif)
+
+### Gauge cluster
+
+- **The big dial** has the revs, with speed, gear and horsepower in the middle.
+- **Around it** are water temperature, oil temperature, boost and fuel.
+- **Boost** is exactly what the game says, and goes below zero when you let off the gas. It's N/A if the car has no turbo or supercharger.
+- **The little bar** at the bottom left, with the drop, is oil pressure. BeamNG doesn't have that, so it's worked out from the revs, how hot the oil is, and oil leaks. The oil gauge blinks if it gets too low.
+
+### The dash has weight
+
+![The same corners, braking and jump on low, med and high](Pictures/lean-levels.gif)
+
+It slides to the outside in corners, up on the brakes and back on the gas. It floats up when you're in the air, and drops and bounces back when you land. This is a left turn, a right turn, hard braking and a jump, at all three levels. Pick low, med, high or off with **Lean and bumps** in the settings, under **BeamNG**. **Tach shake** (fast, slow or off) and **Crash shake** have their own.
+
+### Navigation
+
+Set a destination on BeamNG's own map (press M in the game), like you always do. Your Flipper copies that route and guides you there. There's nothing to set up.
+
+- **The route** is a thick line on the mini map, with a flag at the end. The map zooms in for each turn.
+- **The next turn** is at the top, with a sign, the distance, and a second sign if another turn comes right after it.
+- **Your progress** is in the corner: a bar, the distance and the time left.
+- **Wrong turn?** It says when you're off the route or going the wrong way. BeamNG finds a new route, and the Flipper follows it.
+- **Stops** on the way are shown too, if the route has them. BeamNG's map only sets one destination, so those come from missions or other mods.
+- **On the other dashboard screens**, a small sign shows up when a turn is close. It can buzz too.
+
+![Navigation](Pictures/navigation.png)
+
+![All the signs](Pictures/turn-signs.png)
+
+In the settings, under **BeamNG**, **Turn alerts** is for the small sign and the buzz, and **Route opens map** (off at first) switches to the map by itself when you set a new destination.
+
+### Brake temperatures
+
+One box for each corner of the car, in °C: front left (FL), front right (FR), rear left (RL) and rear right (RR).
+
+- **NORMAL**, **HOT** gets a thick edge and a warning sign, and **CRITICAL** turns the whole box dark. You pick where hot (200 to 450 °C, 300 at first) and critical (500 to 1000 °C, 600 at first) start, in the settings under **BeamNG**.
+- **On the other dashboard screens**, a small warning shows up when a brake is critical. **Brake alerts** turns that off, or adds a buzz.
+- **They're the game's own numbers**, the surface of the disc or drum. That's what decides when brakes fade, and it jumps up quickly when you brake hard.
+- **A few vehicles don't track brake heat.** Then it's worked out with the same formula the game uses, from the braking force, wheel speed and airflow, with a typical brake for that wheel size. Those numbers have a **~** in front, and the title says *estimated*, like in the last picture:
+
+  ![Normal, critical and estimated](Pictures/brakes.png)
+
+- Trucks with more wheels show the hottest one of each corner. Boats and other things without brakes just say so.
+
+### Speed limits and the shift light
+
+![Passing the speed limit, then the redline](Pictures/speed-limit.gif)
+
+The sign shows the limit of the road you're on. It starts flashing 5 mph over, faster the more you speed, and stays dark from 20 mph over. The shift light flashes from close to the redline, faster towards the limiter.
+
+### After you play
+
+You get your top speed, distance, cars used, resets, crashes and longest jump. Every drive is also saved in `%LOCALAPPDATA%\PC Scanner\BeamNG_drives.txt`.
+
+![After you play](Pictures/after-you-play.png)
+
+## The PC side
 
 ### Your PC
-
-![Starting up, then the gauges, temperatures, system page and graphs](Pictures/your-pc.gif)
 
 - CPU and GPU temperature and use, memory, disk, network, and graphs.
 - **Trouble codes** such as *P0217 CPU overheating*, with a fix you can start from the Flipper. Hold OK to clear a code. If the problem is still there, it comes back later, and serious ones come back within an hour.
@@ -75,93 +166,9 @@ It also reads the sensors of some HP and Dell office PCs. The **Temp** line on t
 
 ### Game mode
 
-![A game running, and the recap after it](Pictures/game.gif)
-
 It opens by itself once you're really playing, and gives you a recap when you quit. A game that's just open in the background doesn't count, and neither does the Roblox home screen. While you play, warnings never cover the screen: you only get a few letters in the title bar or a small blinking "!".
 
-### BeamNG dashboard
-
-![A drive in BeamNG: launching, crashing and following the map](Pictures/demo.gif)
-
-It shows up by itself while BeamNG is open. Press up and down to switch screens. What you need while driving comes first, and it goes around in a circle, so the codes are one press up from the first one.
-
-![The eight dashboard screens, in order](Pictures/dashboard-screens.png)
-
-- **Two tachometers** with speed, gear and warning lights. They shake when you accelerate hard, and get slammed around when you crash.
-- **Lean and bumps.** The whole dash moves with the g-forces, see below.
-- **Shift light** set to each car's real redline. It flashes faster as you get closer to the limiter.
-- **Speed limit** of the road you're on. The sign flashes when you're speeding, and stays dark from 20 mph over.
-- **Mini map** of the roads around you. It turns with the car and zooms out as you go faster. You can add coordinates.
-- **Brake temperatures** for all four corners, see below.
-- **Gauge cluster** like in a real car, see below.
-- **G-force meter** with a graph and your hardest crash.
-- **Car codes** for what's broken. Clear them one at a time or all at once. They come back after 2 minutes unless you fix the car.
-- **Timers** for 0-60 and the quarter mile.
-
-| G-forces and a crash | Clearing car codes |
-|---|---|
-| ![G-force meter](Pictures/g-force.gif) | ![Car codes](Pictures/car-codes.gif) |
-
-### Gauge cluster
-
-![Accelerating through the gears, then letting off the gas](Pictures/gauge-cluster.gif)
-
-- **The big dial** has the revs, with speed, gear and horsepower in the middle.
-- **Around it** are water temperature, oil temperature, boost and fuel.
-- **Boost** is exactly what the game says, and goes below zero when you let off the gas. It's N/A if the car has no turbo or supercharger.
-- **The little bar** at the bottom left, with the drop, is oil pressure. BeamNG doesn't have that, so it's worked out from the revs, how hot the oil is, and oil leaks. The oil gauge blinks if it gets too low.
-
-### The dash has weight
-
-![The same corners, braking and jump on low, med and high](Pictures/lean-levels.gif)
-
-It slides to the outside in corners, up on the brakes and back on the gas. It floats up when you're in the air, and drops and bounces back when you land. This is a left turn, a right turn, hard braking and a jump, at all three levels. Pick low, med, high or off with **Lean and bumps** in the settings, under **BeamNG**. **Tach shake** (fast, slow or off) and **Crash shake** have their own.
-
-### Speed limits and the shift light
-
-![Passing the speed limit, then the redline](Pictures/speed-limit.gif)
-
-The sign shows the limit of the road you're on. It starts flashing 5 mph over, faster the more you speed, and stays dark from 20 mph over. The shift light flashes from close to the redline, faster towards the limiter.
-
-### After you play
-
-You get your top speed, distance, cars used, resets, crashes and longest jump. Every drive is also saved in `%LOCALAPPDATA%\PC Scanner\BeamNG_drives.txt`.
-
-![After you play](Pictures/after-you-play.png)
-
-### Navigation
-
-![Driving a route with two stops](Pictures/navigation.gif)
-
-Set a destination on BeamNG's own map (press M in the game), like you always do. Your Flipper copies that route and guides you there. There's nothing to set up.
-
-- **The route** is a thick line on the mini map, with a flag at the end. The map zooms in for each turn.
-- **The next turn** is at the top, with a sign, the distance, and a second sign if another turn comes right after it.
-- **Your progress** is in the corner: a bar, the distance and the time left.
-- **Wrong turn?** It says when you're off the route or going the wrong way. BeamNG finds a new route, and the Flipper follows it.
-- **Stops** on the way are shown too, if the route has them. BeamNG's map only sets one destination, so those come from missions or other mods.
-- **On the other dashboard screens**, a small sign shows up when a turn is close. It can buzz too.
-
-![Navigation](Pictures/navigation.png)
-
-![All the signs](Pictures/turn-signs.png)
-
-In the settings, under **BeamNG**, **Turn alerts** is for the small sign and the buzz, and **Route opens map** (off at first) switches to the map by itself when you set a new destination.
-
-### Brake temperatures
-
-![Brakes heating up until they're critical](Pictures/brakes.gif)
-
-One box for each corner of the car, in °C: front left (FL), front right (FR), rear left (RL) and rear right (RR).
-
-- **NORMAL**, **HOT** gets a thick edge and a warning sign, and **CRITICAL** turns the whole box dark. You pick where hot (200 to 450 °C, 300 at first) and critical (500 to 1000 °C, 600 at first) start, in the settings under **BeamNG**.
-- **On the other dashboard screens**, a small warning shows up when a brake is critical. **Brake alerts** turns that off, or adds a buzz.
-- **They're the game's own numbers**, the surface of the disc or drum. That's what decides when brakes fade, and it jumps up quickly when you brake hard.
-- **A few vehicles don't track brake heat.** Then it's worked out with the same formula the game uses, from the braking force, wheel speed and airflow, with a typical brake for that wheel size. Those numbers have a **~** in front, and the title says *estimated*, like in the last picture:
-
-  ![Normal, critical and estimated](Pictures/brakes.png)
-
-- Trucks with more wheels show the hottest one of each corner. Boats and other things without brakes just say so.
+## Screen savers and settings
 
 ### Screen savers
 
