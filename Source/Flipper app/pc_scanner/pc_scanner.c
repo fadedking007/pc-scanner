@@ -31,7 +31,7 @@
 #define OLD_FILE APP_DATA_PATH("previous.fap")
 #define SETTINGS_PATH APP_DATA_PATH("settings.bin")
 #define SETTINGS_MAGIC 0x5C
-#define SETTINGS_VERSION 14
+#define SETTINGS_VERSION 15
 #define SETTINGS_V1_SIZE 13 // before the start-up screen was added
 #define SETTINGS_V2_SIZE 14 // before game mode was added
 #define SETTINGS_V3_SIZE 17 // before codes could be cleared
@@ -43,6 +43,7 @@
 #define SETTINGS_V9_SIZE 25 // before the navigation
 #define SETTINGS_V11_SIZE 27 // before the brakes
 #define SETTINGS_V12_SIZE 30 // before the leaning
+#define SETTINGS_V14_SIZE 31 // before the cracks
 #define CLEARED_PATH APP_DATA_PATH("cleared.bin")
 
 static const NotificationMessage message_dim_on = {
@@ -351,7 +352,7 @@ static bool load_v10(uint8_t* saved) {
 
 // Version 13 is the same list, but the leaning was only on or off. On is the same as medium.
 static bool load_v13(uint8_t* saved) {
-    if(!saved_struct_load(SETTINGS_PATH, saved, SetCount, SETTINGS_MAGIC, 13)) return false;
+    if(!saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V14_SIZE, SETTINGS_MAGIC, 13)) return false;
     if(saved[SetLean]) saved[SetLean] = 2;
     return true;
 }
@@ -364,6 +365,7 @@ int32_t pc_scanner_app(void* arg) {
     memcpy(saved, app->pc.set, sizeof(saved));
     if((saved_struct_load(
             SETTINGS_PATH, saved, sizeof(saved), SETTINGS_MAGIC, SETTINGS_VERSION) ||
+        saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V14_SIZE, SETTINGS_MAGIC, 14) ||
         load_v13(saved) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V12_SIZE, SETTINGS_MAGIC, 12) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V11_SIZE, SETTINGS_MAGIC, 11) ||

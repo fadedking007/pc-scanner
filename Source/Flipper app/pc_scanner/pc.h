@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "7.4"
+#define APP_VERSION "7.5"
 // How long the start-up screen stays, in tenths of a second, about. A bit longer with the line about temperatures.
 #define BOOT_FRAMES(p) ((p)->temps[0] ? 44 : 38)
 #define PAGES 10
@@ -109,6 +109,7 @@ typedef enum {
     SetBrakeCritical,
     SetBrakes, // say when one is critical on the other dashboard screens, 2 also buzzes
     SetLean, // the dashboard leans with the g-forces, and bumps and landings move it: 1 low, 2 med, 3 high
+    SetCracks, // the screen cracks when the car gets damaged
     SetCount,
     SetTest = SetCount, // a button at the end of the list, not a setting
     SetShow, // also a button: the screen saver right now
@@ -308,6 +309,28 @@ typedef struct {
     bool never; // this car doesn't have that
 } Dial;
 
+#define CRACKS 5
+#define CRACK_SHARE 48 // how much of the damage shows, in %. More than this and the numbers get hard to read.
+#define CRACK_RAYS 5 // the fewest lines from one spot
+#define CRACK_SPLIT 0.1f // how often one splits in two
+#define CRACK_RINGS 2
+
+typedef struct {
+    uint8_t x, y;
+    uint8_t size, from; // 0 to 100, and what it was before it last grew
+    uint32_t seed, when;
+} Crack;
+
+typedef struct {
+    bool known; // the PC says how damaged the car is
+    bool changed;
+    uint8_t count;
+    int32_t damage, life; // life changes with every reset
+    Crack crack[CRACKS];
+    uint32_t made, drawn, version;
+    uint8_t dots[1024]; // all of them, ready to draw
+} Glass;
+
 typedef struct {
     int32_t v[DCount];
     uint32_t count;
@@ -340,6 +363,7 @@ typedef struct {
     Nav nav;
     Brakes brakes;
     Engine engine;
+    Glass glass;
     int32_t limit; // of this road in cm a second, or 0
     uint32_t sign; // the same as flash, for the speed limit sign
     uint32_t flash; // how far into a beat the shift light is, 60000 is a whole one
@@ -587,6 +611,13 @@ bool drive_shakes(const Pc* p);
 // A USB or Bluetooth symbol, 7 dots wide and 9 high
 void link_draw(Canvas* c, const Pc* p, int x, int y);
 void drive_draw(Canvas* c, const Pc* p);
+void crack_line(Pc* p, const char* s);
+void crack_hit(Pc* p, int32_t force);
+void crack_tick(Pc* p);
+// Gives every piece of every crack to a function. The last number is how deep it is, 0 to 1.
+typedef void (*CrackLine)(void* to, float x1, float y1, float x2, float y2, float deep);
+void crack_walk(const Glass* g, uint32_t clock, CrackLine line, void* to);
+void crack_draw(Canvas* c, const Pc* p);
 void game_leave(Pc* p);
 // Moves to the next page, or the one before. The game page only exists during a game and for the
 // recap after it, and the BeamNG page only while BeamNG is open.
