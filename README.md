@@ -1,18 +1,19 @@
 # PC Scanner for Flipper Zero
 
-![PC Scanner: navigation, dashboard and PC monitor running side by side](Pictures/banner.gif)
+![PC Scanner: navigation, car dashboard and PC monitor running side by side](Pictures/banner.gif)
 
-Like a car's OBD2 reader, but for your PC. Your Flipper shows live temperatures and usage, notices when you start a game, and turns into a working dashboard for BeamNG.drive, with a tachometer, g-force meter, mini map, brake temperatures and turn-by-turn navigation. It works over USB or Bluetooth.
+Like a car's OBD2 reader, but for your PC. Your Flipper shows live temperatures and usage, notices when you start a game, and turns into a working dashboard for BeamNG.drive, with a gauge cluster, shift light, mini map, brake temperatures and turn-by-turn navigation. It works over USB or Bluetooth.
 
 | | |
 |---|---|
 | **Your PC** | Live temperatures and usage, graphs, trouble codes with fixes, warnings |
 | **Any game** | Opens by itself while you play, and a recap when you quit |
-| **BeamNG** | Two tachometers, shift light, speed limits, map, navigation, brakes, g-forces, race timer, car codes |
+| **Real temperatures** | Finds the CPU's real sensor, and says where the number comes from |
+| **BeamNG** | Two tachometers, a gauge cluster with boost, shift light, speed limits, map, navigation, brakes, g-forces, race timer, car codes |
 | **The feel** | It shakes when you launch, leans in corners, and jumps when you land or crash |
 | **Extras** | Screen savers, and one-click updates for everything, even over Bluetooth |
 
-**[Download PC-Scanner.zip](https://github.com/fadedking007/pc-scanner/raw/main/PC-Scanner.zip)** · [How to install](#install) · [What it does](#what-it-does) · [What's new](#whats-new) · [Report a problem](https://github.com/fadedking007/pc-scanner/issues)
+**[Download PC-Scanner.zip](https://github.com/fadedking007/pc-scanner/raw/main/PC-Scanner.zip)** · [How to install](#install) · [What it does](#what-it-does) · [Real temperatures](#real-temperatures) · [What's new](#whats-new) · [Report a problem](https://github.com/fadedking007/pc-scanner/issues)
 
 ## Install
 
@@ -23,6 +24,8 @@ Like a car's OBD2 reader, but for your PC. Your Flipper shows live temperatures 
 It sets up the PC program, the Flipper app and the BeamNG mod in one go, and skips anything you don't have. Windows may warn you about the file, because it isn't signed. If you're happy to run it, click **Run**, or **More info** and then **Run anyway**. Everything it runs is plain text, so you can read it first.
 
 Then open **Apps > USB > PC Scanner** on the Flipper.
+
+**If it says "no temp" for the CPU**, turn on [real temperatures](#real-temperatures).
 
 **For Bluetooth**, open the app, unplug the cable, and pair **PC Scan ...** in Windows Settings once. It uses the cable whenever that's plugged in, and goes back to Bluetooth when you pull it out.
 
@@ -38,14 +41,37 @@ Then open **Apps > USB > PC Scanner** on the Flipper.
 
 ### Your PC
 
-![Starting up, then the gauges, system page and graphs](Pictures/your-pc.gif)
+![Starting up, then the gauges, temperatures, system page and graphs](Pictures/your-pc.gif)
 
 - CPU and GPU temperature and use, memory, disk, network, and graphs.
 - **Trouble codes** such as *P0217 CPU overheating*, with a fix you can start from the Flipper. Hold OK to clear a code. If the problem is still there, it comes back later, and serious ones come back within an hour.
 - Optional warnings that buzz, flash or show a message. You pick the limits.
 - A battery bar for the Flipper itself when it isn't plugged in, with a warning at 10%.
 
-![A warning: CPU too hot](Pictures/warning.gif)
+| A warning | A sleeping graphics card |
+|---|---|
+| ![A warning: CPU too hot](Pictures/warning.gif) | ![The graphics card falls asleep, and its last temperature and use stay on the screen](Pictures/gpu-asleep.gif) |
+
+Many laptops turn the graphics card off when nothing needs it. Then it has no temperature, so you see that it's asleep, with the last temperature and use from when it was on.
+
+### Real temperatures
+
+Windows doesn't let normal programs read the CPU's own sensor. On many desktops, the one it does share is made up and never changes. PC Scanner spots those, and says "no temp" instead of showing a wrong number.
+
+**To get the real one:** right-click the orange gauge near the clock, pick **Real temperatures...** and click **Turn on**. That sets up **PC Scanner Temps**, which comes with it. Windows asks for permission once, because it downloads and installs the [PawnIO](https://pawnio.eu) driver. After that it runs in the background and starts with Windows. You can turn it off in the same window. It's new, so please [say so](https://github.com/fadedking007/pc-scanner/issues) if it doesn't work on your PC.
+
+**Already use another program?** PC Scanner finds these by itself while they're open:
+
+| Program | What to turn on in it |
+|---|---|
+| [Core Temp](https://www.alcpu.com/CoreTemp/) | Nothing |
+| GPU-Z | Nothing |
+| LibreHardwareMonitor | **Options > Remote Web Server > Run** |
+| HWiNFO | **Shared Memory Support** |
+| MSI Afterburner | **CPU temperature**, in its Monitoring settings |
+| AIDA64 | **Shared memory**, under External Applications |
+
+It also reads the sensors of some HP and Dell office PCs. The **Temp** line on the start-up screen shows which one it's using.
 
 ### Game mode
 
@@ -67,7 +93,7 @@ It shows up by itself while BeamNG is open. Press up and down to switch screens.
 - **Speed limit** of the road you're on. The sign flashes when you're speeding, and stays dark from 20 mph over.
 - **Mini map** of the roads around you. It turns with the car and zooms out as you go faster. You can add coordinates.
 - **Brake temperatures** for all four corners, see below.
-- **Gauge cluster** like in a real car: revs, speed, gear and horsepower in the big dial, with water temperature, oil temperature, boost and fuel around it. Boost is exactly what the game says, and N/A if the car has no turbo or supercharger. The little bar at the bottom left, with the drop, is oil pressure.
+- **Gauge cluster** like in a real car, see below.
 - **G-force meter** with a graph and your hardest crash.
 - **Car codes** for what's broken. Clear them one at a time or all at once. They come back after 2 minutes unless you fix the car.
 - **Timers** for 0-60 and the quarter mile.
@@ -75,6 +101,15 @@ It shows up by itself while BeamNG is open. Press up and down to switch screens.
 | G-forces and a crash | Clearing car codes |
 |---|---|
 | ![G-force meter](Pictures/g-force.gif) | ![Car codes](Pictures/car-codes.gif) |
+
+### Gauge cluster
+
+![Accelerating through the gears, then letting off the gas](Pictures/gauge-cluster.gif)
+
+- **The big dial** has the revs, with speed, gear and horsepower in the middle.
+- **Around it** are water temperature, oil temperature, boost and fuel.
+- **Boost** is exactly what the game says, and goes below zero when you let off the gas. It's N/A if the car has no turbo or supercharger.
+- **The little bar** at the bottom left, with the drop, is oil pressure. BeamNG doesn't have that, so it's worked out from the revs, how hot the oil is, and oil leaks. The oil gauge blinks if it gets too low.
 
 ### The dash has weight
 
@@ -212,13 +247,8 @@ Open an [issue](https://github.com/fadedking007/pc-scanner/issues) and say what 
 
 ## Good to know
 
-- **CPU temperature:** Windows doesn't let normal programs read the CPU's own sensor, and on many desktops the one it does share is made up and never changes. To get the real one, right-click the orange gauge near the clock, pick **Real temperatures...** and click **Turn on**. Windows asks for permission once, because it downloads and installs the [PawnIO](https://pawnio.eu) driver. It then runs in the background and starts with Windows. You can turn it off in the same window.
-- **Rather not?** PC Scanner also uses LibreHardwareMonitor, HWiNFO, Core Temp, MSI Afterburner, AIDA64 or GPU-Z if one of them is open, and the sensors of some HP and Dell office PCs. The start-up screen on the Flipper shows where the temperature comes from. If there's no real one, it says "no temp" instead of a wrong number.
-  - [Core Temp](https://www.alcpu.com/CoreTemp/) works without changing anything.
-  - **LibreHardwareMonitor** needs **Options > Remote Web Server > Run**, **HWiNFO** needs **Shared Memory Support**, **MSI Afterburner** needs **CPU temperature** in its Monitoring settings, and **AIDA64** needs **shared memory** under External Applications.
 - **Speed limits and the mini map** come from the roads that BeamNG's traffic uses. Some dirt paths are missing, and the limits may not match the signs in the game.
 - **Navigation** uses the route that BeamNG picked. The turns are worked out from the shape of the roads, so an odd junction can get an odd sign. The time left goes by the speed limits.
-- **Oil pressure** isn't in BeamNG, so it's worked out from the revs, how hot the oil is, and oil leaks. If it gets too low, the oil gauge blinks.
 - **Crashes** in the BeamNG recap are a guess, based on sudden jumps in damage.
 - **Car code numbers** are matched to BeamNG's damage by hand. They're for fun, not for fixing a real car.
 
@@ -240,8 +270,9 @@ Open an [issue](https://github.com/fadedking007/pc-scanner/issues) and say what 
 | `UNINSTALL.bat` | Takes everything out again |
 | `Extras` | Install just one part, plus the Mac and Linux script |
 | `Files` | What the installer uses |
-| `Source` | The code for the Flipper app and the BeamNG mod |
+| `Source` | The code for the Flipper app, the BeamNG mod and PC Scanner Temps |
 | `Tests` | Checks that run before every new version |
+| `Pictures` | The pictures on this page |
 
 ## Build it yourself
 
@@ -250,6 +281,7 @@ Copy `Source/Flipper app/pc_scanner` into `applications_user` in your firmware's
 ## Credits
 
 - The Bluetooth serial code comes from [PC Monitor](https://github.com/TheSainEyereg/flipper-pc-monitor) by TheSainEyereg (MIT), based on work by Willy-JL. See `Source/Flipper app/pc_scanner/LICENSE_ble_serial.txt`.
+- PC Scanner Temps reads the sensors with [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (MPL 2.0). The licenses of everything it uses are in `Source/PC Scanner Temps/LICENSES.txt`.
 - Idea, design and testing by fadedking007. The code was written by Claude, an AI made by Anthropic.
 
 This is a fan project. It isn't made by or connected to Flipper Devices or BeamNG.

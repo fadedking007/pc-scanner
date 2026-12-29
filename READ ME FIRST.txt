@@ -18,6 +18,10 @@ Open PC Scanner on the Flipper and unplug it. On the PC, go to Settings >
 Bluetooth > Add device, pick "PC Scan ...", and type the code from the
 Flipper. You only do this once.
 
+NO CPU TEMPERATURE?
+Right-click the orange gauge near the clock, pick "Real temperatures..."
+and click "Turn on". Windows asks for permission once.
+
 BEAMNG
 Get in a car and the dashboard shows up by itself. If it doesn't, open
 BeamNG's Mods menu and turn on "PC Scanner Dash".
