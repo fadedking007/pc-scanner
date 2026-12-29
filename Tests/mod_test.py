@@ -11,7 +11,7 @@ damageTracker={getDamage=function(g,n) return dmg[g] and (dmg[g][n] or false) or
 electrics={values={maxrpm=7200,gearIndex=3,wheelspeed=26.82,rpm=6512.4,turboBoost=9,watertemp=91.4,fuel=0.5,oiltemp=99,throttle=1,brake=0.25,clutch=0,signal_L=1,engineRunning=1,parkingbrake=0,highbeam=0,oil=0,checkengine=0,lowfuel=0,lowpressure=0}}; beamstate={damage=12.7}
 sensors={gx=0,gy=0,gz=-9.81,gx2=0,gy2=0,gz2=-9.81}
 settings={getValue=function() return "imperial" end}
-objectId=1234; v={data={information={name="Ibishu Covet|X"}}}
+powertrain={getDevicesByCategory=function(c) return motors or {} end}; objectId=1234; v={data={information={name="Ibishu Covet|X"}}}
 wheels={wheelCount=4,wheels={}}; for i=0,3 do wheels.wheels[i]={contactMaterialID1=4,contactMaterialID2=-1} end
 obj={getEnvTemperature=function() return 293.15 end,getId=function() return 7 end,queueGameEngineLua=function() end,getRealdt=function() return nowdt end,getGroundSpeed=function() return 20 end,getGravity=function() return -9.81 end,getPosition=function() return pos end,getDirectionVector=function() return dir end}
 pos={x=0,y=0,z=0}; dir={x=0,y=1,z=0}; mapmgr={findBestRoad=function(p,d) return ra,rb,rd end,requestMap=function() asked=(asked or 0)+1 end}
@@ -131,6 +131,18 @@ r('brake({{name="F",brakeTorque=0},{name="RL",brakeTorque=500},{name="RR",brakeT
 stop='for _,w in pairs(wheels.wheels) do w.angularVelocity=80 w.brakingTorque=500 end'; g=hot(5,stop)[0]; check('braking heats them up',150<g[2]<700,g); h=hot(60,'for _,w in pairs(wheels.wheels) do w.brakingTorque=0 end')[0]; check('and driving cools them down',20<h[2]<g[2]*0.8,h)
 r('for _,w in pairs(wheels.wheels) do w.brakingTorque=90000 end'); check('never runs away',hot(30)[0][2]<=2000,hot()[0])
 r('brake({})'); check('a boat has none',hot()[0]==[-300]*4+[0]); r('obj.getEnvTemperature=nil for i=1,20 do M.updateGFX(1/60) end'); check('a problem only stops the brakes',any('no brake' in str(x) for x in L.globals().logs.values()))
+# The engine: power and so on as the game has them, and an oil pressure that acts like a real one
+r("""obj.getEnvTemperature=function() return 293.15 end brake({}) dmg={engine={}} electrics.values.oiltemp=90 electrics.values.boost=nil electrics.values.turboBoost=10 electrics.values.turboBoostMax=15
+function petrol(rpm,torque) return {type="combustionEngine",outputAV1=rpm/9.5493,combustionTorque=torque,outputTorque1=1,instantEngineLoad=0.8,maxRPM=7000,thermals={exhaustTemperature=640.4}} end""")
+def motor(setup='',secs=3):
+    r(setup+' sent={} for i=1,%d do M.updateGFX(1/60) end'%(secs*60)); q=[x for x in L.globals().sent.values() if 'ENGINE' in x]; return [int(n) for n in q[-1].split(' ->')[0].split('|')[1:]],len(q)
+g,n=motor('motors={petrol(5000,400)}'); check('the engine: power, torque, load, boost and exhaust',g[0]==3 and g[2:]==[640,2094,400,80,69],g); check('ten times a second',25<=n<=31,n); check('oil pressure at speed: about 65 psi',400<g[1]<520,g[1])
+idle=motor('motors={petrol(800,20)}')[0][1]; check('at idle: about 25 psi',130<idle<220,idle); cold=motor('electrics.values.oiltemp=10')[0][1]; hot2=motor('electrics.values.oiltemp=145')[0][1]; check('cold oil is thick, hot oil is thin',hot2<idle<cold,(hot2,idle,cold)); r('electrics.values.oiltemp=90')
+check('never more than the valve lets through',motor('motors={petrol(9000,400)} electrics.values.oiltemp=-20')[0][1]<600); r('electrics.values.oiltemp=90')
+check('off: no pressure',motor('motors={petrol(0,0)}')[0][1]==0); a=motor('motors={petrol(5000,400)} dmg.engine.oilpanLeak=true',10)[0][1]; b=motor('',20)[0][1]; check('a hole in the oil pan: it goes down',b<100<a,(a,b)); check('and comes back after a repair',motor('dmg={engine={}} M.onReset()')[0][1]>400)
+g=motor('electrics.values.turboBoost=0 electrics.values.turboBoostMax=0 motors={{type="electricMotor",outputAV1=500,outputTorque1=300}}')[0]; check('an electric car has power but no oil',g[0]==0 and g[1]<=1 and g[3]==1500 and g[4]==300,g)
+g=motor('motors={petrol(0/0,0/0)}')[0]; check('nonsense stays out',g[3]==0 or abs(g[3])<99999,g); check('a trailer has no engine',motor('motors={}')[0][:3]==[0,0,0])
+r('powertrain=nil sent={} for i=1,60 do M.updateGFX(1/60) end'); check('a problem only stops the engine readings',any('no engine' in str(x) for x in L.globals().logs.values()) and any('DRIVE' in x for x in L.globals().sent.values())); r('powertrain={getDevicesByCategory=function() return {} end}')
 if len(sys.argv)>1:
     r('mapmgr.mapData={graph=G,positions=P,radius=R}; pos={x=-80,y=-60,z=0}; sent={}'); M=L.execute(open(MOD).read()); L.globals().M=M; r('M.onExtensionLoaded(); for i=1,100 do M.updateGFX(1/60) end')
     open(sys.argv[1],'w').write('\n'.join(x.rsplit(' ->',1)[0] for x in L.globals().sent.values() if 'ROAD' in x))

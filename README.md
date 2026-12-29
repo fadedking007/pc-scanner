@@ -67,6 +67,7 @@ It shows up by itself while BeamNG is open. Press up and down to switch screens.
 - **Speed limit** of the road you're on. The sign flashes when you're speeding, and stays dark from 20 mph over.
 - **Mini map** of the roads around you. It turns with the car and zooms out as you go faster. You can add coordinates.
 - **Brake temperatures** for all four corners, see below.
+- **Gauge cluster** like in a real car: revs, speed, gear and horsepower in the big dial, with water temperature, oil temperature, oil pressure and fuel around it.
 - **G-force meter** with a graph and your hardest crash.
 - **Car codes** for what's broken. Clear them one at a time or all at once. They come back after 2 minutes unless you fix the car.
 - **Timers** for 0-60 and the quarter mile.
@@ -158,6 +159,7 @@ To look for one right away, right-click the orange gauge near the clock and pick
 
 | Version | |
 |---|---|
+| **7.0** | A gauge cluster with oil pressure, temperatures, fuel and horsepower |
 | **6.9** | PC Scanner Temps: reads the real CPU sensor by itself, no other program needed. New, so tell me if it doesn't work on your PC |
 | **6.8** | The start-up screen always shows everything, also right after an update |
 | **6.7** | Finds the real CPU temperature: reads LibreHardwareMonitor, HWiNFO, Core Temp, MSI Afterburner, AIDA64 and GPU-Z, spots fake sensors, and shows the source on the start-up screen |
@@ -212,6 +214,7 @@ Open an [issue](https://github.com/fadedking007/pc-scanner/issues) and say what 
   - **LibreHardwareMonitor** needs **Options > Remote Web Server > Run**, **HWiNFO** needs **Shared Memory Support**, **MSI Afterburner** needs **CPU temperature** in its Monitoring settings, and **AIDA64** needs **shared memory** under External Applications.
 - **Speed limits and the mini map** come from the roads that BeamNG's traffic uses. Some dirt paths are missing, and the limits may not match the signs in the game.
 - **Navigation** uses the route that BeamNG picked. The turns are worked out from the shape of the roads, so an odd junction can get an odd sign. The time left goes by the speed limits.
+- **Oil pressure** isn't in BeamNG, so it's worked out from the revs, how hot the oil is, and oil leaks. Power comes straight from the game.
 - **Crashes** in the BeamNG recap are a guess, based on sudden jumps in damage.
 - **Car code numbers** are matched to BeamNG's damage by hand. They're for fun, not for fixing a real car.
 

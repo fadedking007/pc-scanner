@@ -570,6 +570,7 @@ int32_t pc_scanner_app(void* arg) {
         bool asking = p->job == JobSending;
         // The PC only sends the mini map while someone is looking at it
         const char* map = p->page == PAGE_DRIVE && p->drive.view == VIEW_BRAKES ? " brk" :
+                          p->page == PAGE_DRIVE && p->drive.view == VIEW_CLUSTER ? " eng" :
                           p->page != PAGE_DRIVE || p->drive.view != VIEW_MAP    ? "" :
                           p->drive.map.roads[p->drive.map.now].id            ? " map1" :
                                                                                " map0";

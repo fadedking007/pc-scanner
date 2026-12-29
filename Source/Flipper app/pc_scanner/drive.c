@@ -437,6 +437,22 @@ static int32_t dial_top(const Drive* d) {
     return top < 6000 ? 6000 : top;
 }
 
+bool drive_metric(const Pc* p) {
+    return metric(p);
+}
+
+int32_t drive_shown(const Pc* p, int32_t cms) {
+    return shown(p, cms);
+}
+
+int32_t drive_dial_top(const Drive* d) {
+    return dial_top(d);
+}
+
+int32_t drive_red_from(const Drive* d) {
+    return red_from(d);
+}
+
 int drive_bpm(const Pc* p) {
     const Drive* d = &p->drive;
     int32_t from = red_from(d), end = d->redline ? d->redline : d->revs;
@@ -717,12 +733,6 @@ static void view_dial(Canvas* c, const Pc* p) {
     if(drive_flash(p)) shift_box(c, 80 + ox, 26 + oy, 48, 11);
 }
 
-static void bar(Canvas* c, int y, const char* name, int32_t v) {
-    canvas_draw_str(c, 1, y + 7, name);
-    canvas_draw_frame(c, 31, y, 60, 7);
-    if(v > 0) canvas_draw_box(c, 32, y + 1, v * 58 / 100, 5);
-}
-
 // The same light for the views with a title bar
 static void shift_title(Canvas* c, const Pc* p) {
     if(!drive_flash(p)) return;
@@ -744,29 +754,6 @@ static void title(Canvas* c, const Pc* p, const char* s) {
     canvas_draw_str(c, 3, 9, t);
     canvas_set_color(c, ColorBlack);
     canvas_set_font(c, FontSecondary);
-}
-
-static void view_car(Canvas* c, const Pc* p) {
-    const Drive* d = &p->drive;
-    char s[32];
-    bool cel = p->set[SetTemps] == 2;
-    title(c, p, d->car[0] ? d->car : "MY CAR");
-    bar(c, 14, "Gas", d->v[DGas]);
-    bar(c, 23, "Brake", d->v[DBrake]);
-    bar(c, 32, "Clutch", d->v[DClutch]);
-    bar(c, 41, "Fuel", d->v[DFuel]);
-    snprintf(s, sizeof(s), "%ld%%", (long)d->v[DFuel]);
-    right(c, 127, 48, s);
-    long w = d->v[DWater], o = d->v[DOil];
-    snprintf(s, sizeof(s), "Water %ld%c", cel ? w : w * 9 / 5 + 32, cel ? 'C' : 'F');
-    canvas_draw_str(c, 1, 62, s);
-    snprintf(s, sizeof(s), "Oil %ld%c", cel ? o : o * 9 / 5 + 32, cel ? 'C' : 'F');
-    right(c, 127, 62, s);
-    if(d->v[DTurbo] > 2) {
-        canvas_draw_str(c, 97, 21, "Turbo");
-        snprintf(s, sizeof(s), "%ld psi", (long)d->v[DTurbo] * 145 / 1000);
-        right(c, 127, 30, s);
-    }
 }
 
 // Codes for what's broken. The order matches the BeamNG mod.
@@ -1018,12 +1005,12 @@ static void view_map(Canvas* c, const Pc* p) {
 
 void drive_draw(Canvas* c, const Pc* p) {
     static void (*const views[DRIVE_VIEWS])(Canvas*, const Pc*) = {
-        view_race, view_dial, view_car, view_codes, view_best, view_force, view_map, brake_draw};
+        view_race, view_dial, cluster_draw, view_codes, view_best, view_force, view_map, brake_draw};
     const Drive* d = &p->drive;
     if(d->count && d->state != DriveClosed) {
         views[d->view](c, p);
         // The title bar has room in the corner, unless the shift light is on. The gauges have a gap.
-        if(d->view == VIEW_MAP) {
+        if(d->view == VIEW_MAP || d->view == VIEW_CLUSTER) {
             // has its own
         } else if(d->view > 1) {
             canvas_set_color(c, ColorWhite);

@@ -142,6 +142,7 @@ bool pc_parse(Pc* p, char* line) {
                 p->driving = false;
                 p->drive.count = 0;
                 memset(&p->drive.brakes, 0, sizeof(p->drive.brakes));
+                memset(&p->drive.engine, 0, sizeof(p->drive.engine));
                 memset(&p->drive.nav, 0, sizeof(p->drive.nav));
                 p->drive.extra = false;
                 p->drive.lamps = p->drive.codes = p->drive.redline = 0;
@@ -164,6 +165,9 @@ bool pc_parse(Pc* p, char* line) {
     }
     case 'b':
         brake_line(p, s);
+        return false;
+    case 'e':
+        engine_line(p, s);
         return false;
     case 'n':
         nav_line(p, s);

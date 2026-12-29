@@ -68,7 +68,7 @@ graph,places,radius={},{},{}''')
 for k in G.eval('places').keys():
     p=G.eval('places')[k]; V.globals().places[k]=V.table(x=p.x,y=p.y,z=0); V.globals().radius[k]=4
     V.globals().graph[k]=V.table(**{str(n):V.table(speedLimit=20) for n in G.eval('links')[k].keys()})
-v('mapmgr={mapData={graph=graph,positions=places,radius=radius},requestMap=function() end,findBestRoad=function() end}')
+v('powertrain={getDevicesByCategory=function(c) return motors or {} end} mapmgr={mapData={graph=graph,positions=places,radius=radius},requestMap=function() end,findBestRoad=function() end}')
 M=v(open(MOD).read()); V.globals().M=M; v('M.onExtensionLoaded()')
 bad=0; asked=0; slowest=0; log=[]
 def ck(name,ok,info=''):

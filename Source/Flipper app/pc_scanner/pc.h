@@ -4,13 +4,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "6.8"
+#define APP_VERSION "7.0"
 // How long the start-up screen stays, in tenths of a second, about. A bit longer with the line about temperatures.
 #define BOOT_FRAMES(p) ((p)->temps[0] ? 44 : 38)
 #define PAGES 10
 #define PAGE_GRAPH 3
 #define PAGE_GAME 4
 #define PAGE_DRIVE 5
+#define VIEW_CLUSTER 2
 #define VIEW_CODES 3 // on the drive page
 #define VIEW_MAP 6
 #define MAP_PART 16 // roads in one message
@@ -272,6 +273,39 @@ typedef struct {
     uint32_t when;
 } Brakes;
 
+// How the engine is doing. Must match the BeamNG mod.
+typedef enum {
+    EFlags, // 1 has oil in it, 2 a turbo or supercharger
+    EOil,
+    EExhaust,
+    EPower,
+    ETorque,
+    ELoad,
+    EBoost,
+    ECount,
+} EngineValue;
+
+typedef struct {
+    bool known;
+    int32_t v[ECount];
+    uint32_t when;
+} Engine;
+
+typedef enum {
+    DialWater,
+    DialOil,
+    DialPressure,
+    DialFuel,
+} DialKind;
+
+// A small dial: how far the needle is, and where the red part starts (or ends, if low is bad)
+typedef struct {
+    int32_t v;
+    float full, red;
+    bool low, bad, tenths;
+    const char* unit;
+} Dial;
+
 typedef struct {
     int32_t v[DCount];
     uint32_t count;
@@ -303,6 +337,7 @@ typedef struct {
     Map map;
     Nav nav;
     Brakes brakes;
+    Engine engine;
     int32_t limit; // of this road in cm a second, or 0
     uint32_t sign; // the same as flash, for the speed limit sign
     uint32_t flash; // how far into a beat the shift light is, 60000 is a whole one
@@ -509,6 +544,15 @@ void place_line(Pc* p, const char* s);
 void limit_line(Pc* p, const char* s);
 void map_draw(Canvas* c, const Pc* p);
 void brake_line(Pc* p, const char* s);
+void engine_line(Pc* p, const char* s);
+bool engine_fresh(const Pc* p);
+int32_t engine_power(const Pc* p, bool metric);
+Dial cluster_dial(const Pc* p, int which, bool metric);
+void cluster_draw(Canvas* c, const Pc* p);
+bool drive_metric(const Pc* p);
+int32_t drive_shown(const Pc* p, int32_t cms);
+int32_t drive_dial_top(const Drive* d);
+int32_t drive_red_from(const Drive* d);
 int brake_limit(const Pc* p, Heat heat);
 // True while any brake is critical
 bool brake_alarm(const Pc* p);

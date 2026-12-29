@@ -793,6 +793,63 @@ local function updateBrakes(dt)
   udp:sendto(string.format("PCSCANBRAKE|%d|%d|%d|%d|%d", say[1], say[2], say[3], say[4], guess), "127.0.0.1", 4444)
 end
 
+-- ---------- the engine ----------
+-- The game knows the power, torque, load and boost, and those are sent as they are. It has no oil pressure, so that's
+-- worked out like a real pump would do it: more with the revs until a valve opens, more while the oil is cold and
+-- thick, less when it's hot and thin, and nothing without oil.
+
+local engineTimer, engineRest, engineLogged = 0, 0, false
+local oilLeft, oilPressure, powerShown, torqueShown = 1, 0, 0, 0
+
+local function broken(name) return damageTracker.getDamage("engine", name) == true end
+
+-- "PCSCANENGINE|1 has oil, 2 boost|oil pressure in kPa|exhaust in C|power in 1/10 kW|torque in Nm|load in %|boost in kPa"
+local function updateEngine(dt)
+  engineTimer = engineTimer + dt
+  if engineTimer < 0.1 then return end
+  local gone = math.min(engineTimer, 0.5)
+  engineTimer = 0
+  local e = electrics.values
+  local power, torque, load, hot, oily, rpm, most = 0, 0, 0, 0, false, 0, 6000
+  for _, d in ipairs(powertrain.getDevicesByCategory("engine") or {}) do
+    local spin = tonumber(d.outputAV1) or 0
+    local burns = d.type == "combustionEngine"
+    local push = tonumber(burns and d.combustionTorque or d.outputTorque1) or 0
+    if push == push and spin == spin then power, torque = power + push * spin, torque + push end
+    load = math.max(load, tonumber(d.instantEngineLoad or d.engineLoad) or 0)
+    if burns then
+      oily = true
+      if math.abs(spin) * 9.5493 >= rpm then rpm, most = math.abs(spin) * 9.5493, math.max(2000, tonumber(d.maxRPM) or 6000) end
+      hot = math.max(hot, d.thermals and tonumber(d.thermals.exhaustTemperature) or 0)
+    end
+  end
+  local want = 0
+  if oily then
+    if broken("oilpanLeak") then oilLeft = math.max(0, oilLeft - gone * 0.04) end
+    if broken("oilRadiatorLeak") then oilLeft = math.max(0, oilLeft - gone * 0.015) end
+    if broken("oilLevelCritical") then oilLeft = math.min(oilLeft, 0.15) end
+    if rpm > 150 then
+      local thick = math.max(0.55, math.min(1.5, 1 + (90 - (tonumber(e.oiltemp) or 90)) * 0.007))
+      want = (60 + 400 * math.min(1, rpm / (most * 0.55)) ^ 0.8) * thick
+      if want > 500 then want = 500 + (want - 500) * 0.25 end -- the valve
+      if broken("rodBearingsDamaged") then want = want * 0.6 end
+      if oilLeft < 0.5 then want = want * oilLeft * 2 end
+      if broken("starvedOfOil") then want = want * 0.15 end
+    end
+  end
+  oilPressure = oilPressure + (want - oilPressure) * math.min(1, gone * 5)
+  powerShown = powerShown + (power - powerShown) * math.min(1, gone * 8)
+  torqueShown = torqueShown + (torque - torqueShown) * math.min(1, gone * 8)
+  local boost = tonumber(e.boost) or (tonumber(e.turboBoost) or 0) + (tonumber(e.superchargerBoost) or 0)
+  local forced = (tonumber(e.boostMax) or tonumber(e.turboBoostMax) or tonumber(e.superchargerBoostMax) or 0) > 0.5 or boost > 0.5
+  local function say(x, low, high)
+    if x ~= x then x = 0 end
+    return math.floor(math.max(low, math.min(high, x)) + 0.5)
+  end
+  udp:sendto(string.format("PCSCANENGINE|%d|%d|%d|%d|%d|%d|%d", (oily and 1 or 0) + (forced and 2 or 0), say(oilPressure, 0, 999), say(hot, 0, 1999),
+    say(powerShown / 100, -99999, 99999), say(torqueShown, -99999, 99999), say(load * 100, 0, 100), say(boost * 6.8948, -100, 999)), "127.0.0.1", 4444)
+end
+
 -- The speed limit of the road the car is on, the same one that traffic goes by
 local limitTimer, limitFailed = 0, false
 local function sendLimit()
@@ -912,6 +969,15 @@ local function step(dt)
       brakeLogged = true
     end
   end
+  engineRest = engineRest - dt
+  if engineRest <= 0 then
+    local ok, problem = pcall(updateEngine, dt)
+    if not ok then
+      engineRest = 10
+      if not engineLogged then log("W", "pcScannerDash", "no engine readings: " .. tostring(problem)) end
+      engineLogged = true
+    end
+  end
   limitTimer = limitTimer + real
   if limitTimer > 0.4 and not limitFailed then
     limitTimer = 0
@@ -944,6 +1010,7 @@ end
 local function onReset()
   resets = resets + 1
   corners, brakeRest = nil, 0
+  oilLeft, engineRest = 1, 0
   parts = {}
   jump = 0
   hit, calm, lastDamage, hurt, bump = 0, 1.5, 0, 9, 0

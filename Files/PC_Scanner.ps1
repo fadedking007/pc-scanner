@@ -35,8 +35,8 @@ param([switch]$Background)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $None = -1
-$version = '6.9'
-$appVersion = '6.8'   # the Flipper app that comes with it. It only changes when the app does
+$version = '7.0'
+$appVersion = '7.0'   # the Flipper app that comes with it. It only changes when the app does
 $source = 'https://raw.githubusercontent.com/fadedking007/pc-scanner/main/'
 
 # Only one copy at a time
@@ -524,7 +524,7 @@ function Install-Newer {
 function Read-App([string]$said) {
     $at = $said.LastIndexOf('PCSCAN3')
     if ($at -ge 0 -and $said.Substring($at) -match '^PCSCAN3 \d+ [\d.]+.* new\b') { $script:nameWant = $true }   # it was just opened
-    if ($at -ge 0) { $script:mapWant = if ($said.Substring($at) -match ' map([01])') { [int]$Matches[1] } else { -1 }; $script:brakeWant = $said.Substring($at) -match ' brk' }
+    if ($at -ge 0) { $script:mapWant = if ($said.Substring($at) -match ' map([01])') { [int]$Matches[1] } else { -1 }; $script:brakeWant = $said.Substring($at) -match ' brk'; $script:engineWant = $said.Substring($at) -match ' eng\b' }
     if ($said -match 'PCSCAN3 (\d{1,3}) (\d{1,3}\.\d{1,3})\b') { $script:app = @{ Api = [int]$Matches[1]; Version = $Matches[2] } }
 }
 
@@ -1453,6 +1453,19 @@ function Get-BrakeLine {
     return $script:brakesSent
 }
 
+# How the engine is doing, ten times a second, but only while the gauges are open
+$script:engine = ''
+$script:engineWant = $false
+$script:engineClock = [Diagnostics.Stopwatch]::StartNew()
+
+function Get-EngineLine {
+    if (-not $script:engine -or -not $script:engineWant -or $script:engineClock.ElapsedMilliseconds -lt 95) { return $null }
+    $line = $script:engine
+    $script:engine = ''
+    $script:engineClock.Restart()
+    return $line
+}
+
 # The next line for the map, if it's open
 function Get-MapLine {
     if ($script:mapWant -lt 0) { return $null }
@@ -1498,7 +1511,7 @@ function Read-Gauge {
                     # Several messages can be waiting, so the crash in an older one mustn't get lost
                     $script:hit = [math]::Max($script:hit, [int]$g[3])
                 }
-            } elseif ($said -match '^PCSCANLIMIT\|(\d{1,5})$') { $script:limit = [int]$Matches[1] } elseif ($said -match '^PCSCANNAV((\|\d{1,7}){10})$') { $script:nav = 'n' + $Matches[1].Replace('|', ',') } elseif ($said -match '^PCSCANBRAKE((\|-?\d{1,4}){4}\|\d{1,2})$') { $script:brakes = 'b' + $Matches[1].Replace('|', ',') } elseif ($said.StartsWith('PCSCANROUTE')) { Read-Route $said } elseif ($said.StartsWith('PCSCANROAD')) { Read-Road $said } else { Read-Extra $said }
+            } elseif ($said -match '^PCSCANLIMIT\|(\d{1,5})$') { $script:limit = [int]$Matches[1] } elseif ($said -match '^PCSCANNAV((\|\d{1,7}){10})$') { $script:nav = 'n' + $Matches[1].Replace('|', ',') } elseif ($said -match '^PCSCANBRAKE((\|-?\d{1,4}){4}\|\d{1,2})$') { $script:brakes = 'b' + $Matches[1].Replace('|', ',') } elseif ($said -match '^PCSCANENGINE((\|-?\d{1,6}){7})$') { $script:engine = 'e' + $Matches[1].Replace('|', ',') } elseif ($said.StartsWith('PCSCANROUTE')) { Read-Route $said } elseif ($said.StartsWith('PCSCANROAD')) { Read-Road $said } else { Read-Extra $said }
         }
     }
     if ($drive) {
@@ -1574,6 +1587,8 @@ function Send-Driving([int]$ms, [scriptblock]$send) {
                 if ($turn) { & $send $turn }
                 $hot = Get-BrakeLine
                 if ($hot) { & $send $hot }
+                $motor = Get-EngineLine
+                if ($motor) { & $send $motor }
                 $sign = Get-LimitLine
                 if ($sign) { & $send $sign }
                 $map = Get-MapLine
