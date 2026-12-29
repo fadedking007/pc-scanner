@@ -799,7 +799,7 @@ end
 -- thick, less when it's hot and thin, and nothing without oil.
 
 local engineTimer, engineRest, engineLogged = 0, 0, false
-local oilLeft, oilPressure, powerShown, torqueShown = 1, 0, 0, 0
+local oilLeft, oilPressure, powerShown, torqueShown, boostShown = 1, 0, 0, 0, 0
 
 local function broken(name) return damageTracker.getDamage("engine", name) == true end
 
@@ -810,7 +810,7 @@ local function updateEngine(dt)
   local gone = math.min(engineTimer, 0.5)
   engineTimer = 0
   local e = electrics.values
-  local power, torque, load, hot, oily, rpm, most = 0, 0, 0, 0, false, 0, 6000
+  local power, torque, load, hot, oily, rpm, most, diesel = 0, 0, 0, 0, false, 0, 6000, false
   for _, d in ipairs(powertrain.getDevicesByCategory("engine") or {}) do
     local spin = tonumber(d.outputAV1) or 0
     local burns = d.type == "combustionEngine"
@@ -819,6 +819,7 @@ local function updateEngine(dt)
     load = math.max(load, tonumber(d.instantEngineLoad or d.engineLoad) or 0)
     if burns then
       oily = true
+      if d.requiredEnergyType == "diesel" then diesel = true end
       if math.abs(spin) * 9.5493 >= rpm then rpm, most = math.abs(spin) * 9.5493, math.max(2000, tonumber(d.maxRPM) or 6000) end
       hot = math.max(hot, d.thermals and tonumber(d.thermals.exhaustTemperature) or 0)
     end
@@ -842,12 +843,22 @@ local function updateEngine(dt)
   torqueShown = torqueShown + (torque - torqueShown) * math.min(1, gone * 8)
   local boost = tonumber(e.boost) or (tonumber(e.turboBoost) or 0) + (tonumber(e.superchargerBoost) or 0)
   local forced = (tonumber(e.boostMax) or tonumber(e.turboBoostMax) or tonumber(e.superchargerBoostMax) or 0) > 0.5 or boost > 0.5
+  -- The game only has the pressure from the turbo. With the throttle mostly closed the engine sucks a vacuum behind it,
+  -- and how strong that is goes with the load. At full throttle it's just the boost. Diesels have no throttle.
+  local pressure = boost * 6.8948
+  if rpm <= 150 then
+    pressure = 0
+  elseif not diesel then
+    pressure = (100 + math.max(0, pressure)) * (0.3 + 0.7 * math.min(1, load / 0.9)) - 100
+  end
+  if pressure ~= pressure then pressure = 0 end
+  boostShown = boostShown + (pressure - boostShown) * math.min(1, gone * 8)
   local function say(x, low, high)
     if x ~= x then x = 0 end
     return math.floor(math.max(low, math.min(high, x)) + 0.5)
   end
   udp:sendto(string.format("PCSCANENGINE|%d|%d|%d|%d|%d|%d|%d", (oily and 1 or 0) + (forced and 2 or 0), say(oilPressure, 0, 999), say(hot, 0, 1999),
-    say(powerShown / 100, -99999, 99999), say(torqueShown, -99999, 99999), say(load * 100, 0, 100), say(boost * 6.8948, -100, 999)), "127.0.0.1", 4444)
+    say(powerShown / 100, -99999, 99999), say(torqueShown, -99999, 99999), say(load * 100, 0, 100), say(boostShown, -100, 999)), "127.0.0.1", 4444)
 end
 
 -- The speed limit of the road the car is on, the same one that traffic goes by

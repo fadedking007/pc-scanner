@@ -48,7 +48,9 @@ Dial cluster_dial(const Pc* p, int which, bool metric) {
         g.never = !(e->v[EFlags] & 2);
         if(g.never) return g;
         const int32_t kpa = e->v[EBoost];
-        g.full = (float)kpa / (e->boost > 414 ? 830 : e->boost > 207 ? 414 : 207); // up to 30, 60 or 120 psi
+        const float top = e->boost > 414 ? 830 : e->boost > 207 ? 414 : 207, low = 103; // from -15 up to 30, 60 or 120 psi
+        g.full = (kpa + low) / (top + low);
+        g.zero = low / (top + low);
         g.v = (metric ? kpa : kpa * 145 / 100) / 10; // 1/10 bar, or psi
         g.tenths = metric;
     } else {
@@ -125,6 +127,7 @@ static void small_dial(Canvas* c, const Pc* p, int which, int cx, int cy, const 
     Dial g = cluster_dial(p, which, metric);
     canvas_draw_circle(c, cx, cy, 15);
     for(int i = 0; i <= 4; i++) mark(c, i / 4.0f, SMALL_FROM, SMALL_SPAN, cx, cy, i % 2 ? 13 : 12, 14);
+    if(g.zero > 0) mark(c, g.zero, SMALL_FROM, SMALL_SPAN, cx, cy, 10, 14);
     if(g.red < 1) band(c, g.low ? 0 : g.red, g.low ? g.red : 1, SMALL_FROM, SMALL_SPAN, cx, cy, 12.6f, 15); // red
     if(g.v != NONE) {
         *eased += (g.full - *eased) * 0.35f;

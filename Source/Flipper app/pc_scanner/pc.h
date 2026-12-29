@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_VERSION "7.1"
+#define APP_VERSION "7.2"
 // How long the start-up screen stays, in tenths of a second, about. A bit longer with the line about temperatures.
 #define BOOT_FRAMES(p) ((p)->temps[0] ? 44 : 38)
 #define PAGES 10
@@ -303,6 +303,7 @@ typedef enum {
 typedef struct {
     int32_t v;
     float full, red;
+    float zero; // where 0 is, if it can go below that
     bool low, bad, tenths;
     bool never; // this car doesn't have that
 } Dial;

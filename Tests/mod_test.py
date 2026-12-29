@@ -136,7 +136,10 @@ r("""obj.getEnvTemperature=function() return 293.15 end brake({}) dmg={engine={}
 function petrol(rpm,torque) return {type="combustionEngine",outputAV1=rpm/9.5493,combustionTorque=torque,outputTorque1=1,instantEngineLoad=0.8,maxRPM=7000,thermals={exhaustTemperature=640.4}} end""")
 def motor(setup='',secs=3):
     r(setup+' sent={} for i=1,%d do M.updateGFX(1/60) end'%(secs*60)); q=[x for x in L.globals().sent.values() if 'ENGINE' in x]; return [int(n) for n in q[-1].split(' ->')[0].split('|')[1:]],len(q)
-g,n=motor('motors={petrol(5000,400)}'); check('the engine: power, torque, load, boost and exhaust',g[0]==3 and g[2:]==[640,2094,400,80,69],g); check('ten times a second',25<=n<=31,n); check('oil pressure at speed: about 65 psi',400<g[1]<520,g[1])
+g,n=motor('motors={petrol(5000,400)}'); check('the engine: power, torque, load, boost and exhaust',g[0]==3 and g[2:6]==[640,2094,400,80],g); check('ten times a second',25<=n<=31,n); check('oil pressure at speed: about 65 psi',400<g[1]<520,g[1])
+def push(load,extra='',rpm=5000): return motor('motors={petrol(%d,400)} motors[1].instantEngineLoad=%s %s'%(rpm,load,extra))[0][6]
+check('full throttle: the boost the game says',push(1)==69,push(1)); check('off the gas: about -10 psi',-72<=push(0)<=-45 and push(0,'electrics.values.turboBoost=0')==-70,push(0)); a=push(0.15,'',800); check('at idle: about -8 psi',-62<a<-50,a)
+check('a diesel has no vacuum',push(0,'motors[1].requiredEnergyType="diesel"')==0); check('a stopped engine neither',push(0,'',0)==0); r('electrics.values.turboBoost=10')
 idle=motor('motors={petrol(800,20)}')[0][1]; check('at idle: about 25 psi',130<idle<220,idle); cold=motor('electrics.values.oiltemp=10')[0][1]; hot2=motor('electrics.values.oiltemp=145')[0][1]; check('cold oil is thick, hot oil is thin',hot2<idle<cold,(hot2,idle,cold)); r('electrics.values.oiltemp=90')
 check('never more than the valve lets through',motor('motors={petrol(9000,400)} electrics.values.oiltemp=-20')[0][1]<600); r('electrics.values.oiltemp=90')
 check('off: no pressure',motor('motors={petrol(0,0)}')[0][1]==0); a=motor('motors={petrol(5000,400)} dmg.engine.oilpanLeak=true',10)[0][1]; b=motor('',20)[0][1]; check('a hole in the oil pan: it goes down',b<100<a,(a,b)); check('and comes back after a repair',motor('dmg={engine={}} M.onReset()')[0][1]>400)
