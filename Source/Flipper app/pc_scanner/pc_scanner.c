@@ -31,7 +31,7 @@
 #define OLD_FILE APP_DATA_PATH("previous.fap")
 #define SETTINGS_PATH APP_DATA_PATH("settings.bin")
 #define SETTINGS_MAGIC 0x5C
-#define SETTINGS_VERSION 18
+#define SETTINGS_VERSION 19
 #define SETTINGS_V1_SIZE 13 // before the start-up screen was added
 #define SETTINGS_V2_SIZE 14 // before game mode was added
 #define SETTINGS_V3_SIZE 17 // before codes could be cleared
@@ -47,6 +47,7 @@
 #define SETTINGS_V15_SIZE 32 // before the fire and water
 #define SETTINGS_V16_SIZE 35 // before Project Zomboid
 #define SETTINGS_V17_SIZE 42 // before Smart Swap
+#define SETTINGS_V18_SIZE 44 // before Project Zomboid had its own F or C
 #define CLEARED_PATH APP_DATA_PATH("cleared.bin")
 
 static const NotificationMessage message_dim_on = {
@@ -379,6 +380,7 @@ int32_t pc_scanner_app(void* arg) {
     memcpy(saved, app->pc.set, sizeof(saved));
     if((saved_struct_load(
             SETTINGS_PATH, saved, sizeof(saved), SETTINGS_MAGIC, SETTINGS_VERSION) ||
+        saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V18_SIZE, SETTINGS_MAGIC, 18) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V17_SIZE, SETTINGS_MAGIC, 17) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V16_SIZE, SETTINGS_MAGIC, 16) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V15_SIZE, SETTINGS_MAGIC, 15) ||
