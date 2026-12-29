@@ -304,6 +304,7 @@ To look for one right away, right-click the orange gauge near the clock and pick
 
 | Version | |
 |---|---|
+| **8.2** | The time left while exercising in Zomboid is right now |
 | **8.1** | Smart Swap for Zomboid: jumps to what matters and flashes the light. Zombies killed and more on the GG screen |
 | **8.0** | Project Zomboid: health, injuries, books, map, skills, checklist and a weather forecast |
 | **7.8** | Looks for updates every time you plug it in. Better looking fire and explosions, and thinner cracks |
