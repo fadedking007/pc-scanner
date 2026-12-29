@@ -5,7 +5,7 @@ PC SCANNER for Flipper Zero
 2. Plug your Flipper into the PC with a USB cable, and close qFlipper.
 3. Double-click INSTALL.
 
-That sets up the PC program, the Flipper app and the BeamNG mod in one go,
+That sets up the PC program, the Flipper app and the game mods in one go,
 and skips anything you don't have.
 
 Windows may warn you about the file, because it isn't signed. If you're
@@ -25,6 +25,10 @@ and click "Turn on". Windows asks for permission once.
 BEAMNG
 Get in a car and the dashboard shows up by itself. If it doesn't, open
 BeamNG's Mods menu and turn on "PC Scanner Dash".
+
+PROJECT ZOMBOID (Build 42)
+In the game, open Mods and turn on "PC Scanner", then load your save. For a
+save you already have, turn it on in that save's own mod list too.
 
 TO REMOVE IT
 Plug in the Flipper and double-click UNINSTALL.

@@ -31,7 +31,7 @@
 #define OLD_FILE APP_DATA_PATH("previous.fap")
 #define SETTINGS_PATH APP_DATA_PATH("settings.bin")
 #define SETTINGS_MAGIC 0x5C
-#define SETTINGS_VERSION 16
+#define SETTINGS_VERSION 17
 #define SETTINGS_V1_SIZE 13 // before the start-up screen was added
 #define SETTINGS_V2_SIZE 14 // before game mode was added
 #define SETTINGS_V3_SIZE 17 // before codes could be cleared
@@ -45,6 +45,7 @@
 #define SETTINGS_V12_SIZE 30 // before the leaning
 #define SETTINGS_V14_SIZE 31 // before the cracks
 #define SETTINGS_V15_SIZE 32 // before the fire and water
+#define SETTINGS_V16_SIZE 35 // before Project Zomboid
 #define CLEARED_PATH APP_DATA_PATH("cleared.bin")
 
 static const NotificationMessage message_dim_on = {
@@ -246,6 +247,10 @@ static bool handle_key(Pc* p, const InputEvent* e) {
         p->job = JobIdle;
         return true;
     }
+    if(p->page == PAGE_ZOMB && p->live && (e->type == InputTypeShort || e->type == InputTypeRepeat || (e->type == InputTypeLong && e->key == InputKeyOk))) {
+        const ZKey k = e->key == InputKeyUp ? ZUp : e->key == InputKeyDown ? ZDown : e->key == InputKeyLeft ? ZLeft : e->key == InputKeyRight ? ZRight : e->key == InputKeyOk ? ZOk : ZBack;
+        if((e->type != InputTypeRepeat || p->z.pan) && zomb_key(p, k, e->type == InputTypeLong)) return true;
+    }
     if(e->type == InputTypeLong && e->key == InputKeyOk && p->live) {
         if(p->page == PAGE_DRIVE && p->drive.view == VIEW_CODES) {
             drive_clear(p);
@@ -366,6 +371,7 @@ int32_t pc_scanner_app(void* arg) {
     memcpy(saved, app->pc.set, sizeof(saved));
     if((saved_struct_load(
             SETTINGS_PATH, saved, sizeof(saved), SETTINGS_MAGIC, SETTINGS_VERSION) ||
+        saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V16_SIZE, SETTINGS_MAGIC, 16) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V15_SIZE, SETTINGS_MAGIC, 15) ||
         saved_struct_load(SETTINGS_PATH, saved, SETTINGS_V14_SIZE, SETTINGS_MAGIC, 14) ||
         load_v13(saved) ||
@@ -567,19 +573,14 @@ int32_t pc_scanner_app(void* arg) {
         bool buzz = pulse && p->set[SetBuzz];
         if(pulse) buzzes++;
         bool red = (warning && p->set[SetRed]) || (p->live && drive_flash(p));
-        bool ping = (p->game.ping && p->live) || p->low_ping || ((p->drive.nav.ping || p->drive.brakes.ping) && p->live);
-        if(ping) p->game.ping = p->low_ping = p->drive.nav.ping = p->drive.brakes.ping = false;
+        bool ping = (p->game.ping && p->live) || p->low_ping || ((p->drive.nav.ping || p->drive.brakes.ping || p->z.ping) && p->live);
+        if(ping) p->game.ping = p->low_ping = p->drive.nav.ping = p->drive.brakes.ping = p->z.ping = false;
         uint8_t want_light = saver_dark(p) ? 3 : p->set[SetLight];
         // Either "nothing to do" or a request like "DO,2,1234*5C"
         char reply[64];
         int reply_len;
         bool asking = p->job == JobSending;
-        // The PC only sends the mini map while someone is looking at it
-        const char* map = p->page == PAGE_DRIVE && p->drive.view == VIEW_BRAKES ? " brk" :
-                          p->page == PAGE_DRIVE && p->drive.view == VIEW_CLUSTER ? " eng" :
-                          p->page != PAGE_DRIVE || p->drive.view != VIEW_MAP    ? "" :
-                          p->drive.map.roads[p->drive.map.now].id            ? " map1" :
-                                                                               " map0";
+        const char* map = pc_wants(p);
         // The PC may not have noticed that the app was opened again, so ask for the names
         const char* unnamed = p->host[0] ? "" : " new";
         if(asking) {

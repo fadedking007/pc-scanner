@@ -74,7 +74,7 @@ void place_line(Pc* p, const char* s) {
 }
 
 // Cuts off whatever is outside of the screen. Returns false if nothing is left.
-static bool cut(float* x1, float* y1, float* x2, float* y2) {
+bool map_cut(float* x1, float* y1, float* x2, float* y2) {
     float from = 0, to = 1, dx = *x2 - *x1, dy = *y2 - *y1;
     const float start[2] = {*x1, *y1}, step[2] = {dx, dy}, end[2] = {127, 63};
     for(int i = 0; i < 2; i++) {
@@ -101,7 +101,7 @@ static bool cut(float* x1, float* y1, float* x2, float* y2) {
 
 void line_draw(Canvas* c, int x1, int y1, int x2, int y2) {
     float e[4] = {x1, y1, x2, y2};
-    if(cut(&e[0], &e[1], &e[2], &e[3])) canvas_draw_line(c, e[0] + 0.5f, e[1] + 0.5f, e[2] + 0.5f, e[3] + 0.5f);
+    if(map_cut(&e[0], &e[1], &e[2], &e[3])) canvas_draw_line(c, e[0] + 0.5f, e[1] + 0.5f, e[2] + 0.5f, e[3] + 0.5f);
 }
 
 // The route is a thick line that starts at the car
@@ -143,7 +143,7 @@ static void route(Canvas* c, const Pc* p, float x, float y, float si, float co, 
         bool tall = (zx - ax) * (zx - ax) < (zy - ay) * (zy - ay);
         for(int k = -2; k <= 2; k++) {
             float e[4] = {ax + (tall ? k : 0), ay + (tall ? 0 : k), zx + (tall ? k : 0), zy + (tall ? 0 : k)};
-            if(cut(&e[0], &e[1], &e[2], &e[3])) canvas_draw_line(c, e[0] + 0.5f, e[1] + 0.5f, e[2] + 0.5f, e[3] + 0.5f);
+            if(map_cut(&e[0], &e[1], &e[2], &e[3])) canvas_draw_line(c, e[0] + 0.5f, e[1] + 0.5f, e[2] + 0.5f, e[3] + 0.5f);
         }
         // Rounds the corners off
         if(zx >= 2 && zy >= 2 && zx < 126 && zy < 62) canvas_draw_disc(c, zx + 0.5f, zy + 0.5f, 2);
@@ -195,7 +195,7 @@ void map_draw(Canvas* c, const Pc* p) {
             e[k + 1] = cy - (dx * si + dy * co) * size;
         }
         float dx = e[2] - e[0], dy = e[3] - e[1];
-        if(!cut(&e[0], &e[1], &e[2], &e[3])) continue;
+        if(!map_cut(&e[0], &e[1], &e[2], &e[3])) continue;
         int x1 = e[0] + 0.5f, y1 = e[1] + 0.5f, x2 = e[2] + 0.5f, y2 = e[3] + 0.5f;
         canvas_draw_line(c, x1, y1, x2, y2);
         // Wider roads get wider lines

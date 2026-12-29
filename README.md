@@ -4,7 +4,7 @@
 
 ### Turn your Flipper into a working car dashboard and a live monitor for your PC.
 
-**[⬇ Download PC-Scanner.zip](https://github.com/fadedking007/pc-scanner/raw/main/PC-Scanner.zip)** · [Install it in 3 steps](#install) · [Everything it does](#beamng-dashboard) · [What's new](#whats-new)
+**[⬇ Download PC-Scanner.zip](https://github.com/fadedking007/pc-scanner/raw/main/PC-Scanner.zip)** · [Install it in 3 steps](#install) · [BeamNG](#beamng-dashboard) · [Project Zomboid](#project-zomboid) · [What's new](#whats-new)
 
 Works over USB or Bluetooth, on Windows 10 and 11.
 
@@ -41,6 +41,22 @@ Get in a car in **BeamNG.drive** and it wakes up by itself. It shakes when you l
 
 ![The eight dashboard screens, in order](Pictures/dashboard-screens.png)
 
+## Survive with it
+
+Play **Project Zomboid** and your Flipper turns into a survivor's gadget. It opens by itself when you load in, and leaves when you quit.
+
+| Your body, wound by wound | What you're doing |
+|---|---|
+| ![Health, hunger and thirst, how you feel, and a body with its injuries](Pictures/zomboid-body.gif) | ![Reading a skill book, with the page and the time left](Pictures/zomboid-doing.gif) |
+| Hunger, thirst, moods, and every injury with its bandage | The page you're on in a book, and about how long is left |
+
+| A map that follows you | A weather app |
+|---|---|
+| ![A map that follows the player, with a car and a note on it](Pictures/zomboid-map.gif) | ![The weather now and for the next four days](Pictures/zomboid-weather.gif) |
+| Your notes and your car, and only places you've already found | The weather now, the next four days, and when the storm hits |
+
+[All of it, and how to turn it on](#project-zomboid)
+
 ## Watch your PC
 
 No game? It's a live monitor for your PC, with trouble codes like a car's OBD2 reader. Start any game and it switches to game mode by itself.
@@ -56,7 +72,7 @@ No game? It's a live monitor for your PC, with trouble codes like a car's OBD2 r
 2. Plug in your Flipper and close any apps that may be using your Flipper Zero.
 3. Double-click **INSTALL**.
 
-It sets up the PC program, the Flipper app and the BeamNG mod in one go, and skips anything you don't have. Windows may warn you about the file, because it isn't signed. If you're happy to run it, click **Run**, or **More info** and then **Run anyway**. The installer and the PC program are plain text, so you can read them first.
+It sets up the PC program, the Flipper app and the mods for BeamNG and Project Zomboid in one go, and skips anything you don't have. Windows may warn you about the file, because it isn't signed. If you're happy to run it, click **Run**, or **More info** and then **Run anyway**. The installer and the PC program are plain text, so you can read them first.
 
 Then open **Apps > USB > PC Scanner** on the Flipper.
 
@@ -161,6 +177,34 @@ You get your top speed, distance, cars used, resets, crashes and longest jump. E
 
 ![After you play](Pictures/after-you-play.png)
 
+## Project Zomboid
+
+**To turn it on**, run INSTALL, then open **Mods** in the game's main menu and turn on **PC Scanner**. For a save you already have, turn it on in that save's own mod list too. After that it opens by itself. If it doesn't, press left or right until you see it.
+
+Press up and down to switch screens:
+
+- **Survivor:** health, hunger, thirst and tiredness, and what needs doing first. Press OK for endurance, pain, stress, panic, boredom, sadness, sickness, temperature, wetness and load, and again for your moods.
+- **Body:** every injury, such as bleeding, cuts, bites, burns, fractures, glass and infected wounds, and whether the bandage is dirty. Press OK to go to the next injured part.
+- **Doing:** the title and page of what you're reading, or what else you're busy with, with about how long is left. Also the time, your kills and how long you've been playing.
+- **Weather:** now, the next four days with highs and lows, and when the next rain, snow or storm starts. It's the forecast that the game already made, so it's a bit of a cheat.
+- **Map:** the streets around you, your notes from the game's map, and your car. OK zooms, and hold OK to look around with the arrows.
+- **Skills:** levels, and how far you are to the next one.
+- **Checklist:** hold OK to tick something off. To write your own, right-click the orange gauge near the clock and pick **Zomboid checklist...**.
+
+Warnings for low health, hunger, thirst and tiredness are in the settings, under **Zomboid**. You pick the limits, and whether you get a buzz.
+
+**Which version?** It's made for **Build 42.13 or newer**, and won't show up in Build 41.
+
+| How you play | Does it work? |
+|---|---|
+| Single player | Yes |
+| Hosting for friends | Add the mod to your server's mod list |
+| On someone else's server | Only if that server has the mod. The server decides which mods are allowed |
+
+**What it leaves out on purpose:** places you haven't found, zombies, where other players are, and whether you caught the zombie infection, because the game hides that too. If the game doesn't share something, it says N/A.
+
+It's brand new, and hasn't been tried in a real game yet. Please [say how it goes](https://github.com/fadedking007/pc-scanner/issues).
+
 ## The PC side
 
 ### Your PC
@@ -224,7 +268,7 @@ Nearly everything can be changed or turned off on the Flipper itself, on the set
 
 ![An update on the Flipper](Pictures/update.gif)
 
-PC Scanner checks for a new version every time your Flipper connects with the cable, and once a day if it stays connected or uses Bluetooth. When there is one, your Flipper asks if you want it. Say yes and it updates the PC program, the BeamNG mod and the Flipper app, over USB or Bluetooth, and shows which files changed. Restart BeamNG afterwards if it was open.
+PC Scanner checks for a new version every time your Flipper connects with the cable, and once a day if it stays connected or uses Bluetooth. When there is one, your Flipper asks if you want it. Say yes and it updates the PC program, the mods and the Flipper app, over USB or Bluetooth, and shows which files changed. Restart the game afterwards if it was open.
 
 To look for one right away, right-click the orange gauge near the clock and pick **Check for updates now**. Nothing is installed without asking. To turn that off, untick **Check by itself when plugged in** in the same menu.
 
@@ -232,6 +276,7 @@ To look for one right away, right-click the orange gauge near the clock and pick
 
 | Version | |
 |---|---|
+| **8.0** | Project Zomboid: health, injuries, books, map, skills, checklist and a weather forecast |
 | **7.8** | Looks for updates every time you plug it in. Better looking fire and explosions, and thinner cracks |
 | **7.7** | Fire, explosions, water, smoke and leaks on the screen, when they happen to your car |
 | **7.6** | Fixes updating: after 7.5, the app on the Flipper was never offered its update |
@@ -271,9 +316,10 @@ To look for one right away, right-click the orange gauge near the clock and pick
 
 ## What you need
 
-- Windows 10 or 11. The basic PC readings also work on Mac and Linux with the script in `Extras`, but game mode and BeamNG don't.
+- Windows 10 or 11. The basic PC readings also work on Mac and Linux with the script in `Extras`, but game mode and the game screens don't.
 - A Flipper Zero with an SD card.
 - For the dashboard: BeamNG.drive 0.32 or newer.
+- For the survivor screens: Project Zomboid Build 42.13 or newer.
 
 | Firmware | Status |
 |---|---|
@@ -303,6 +349,7 @@ Open an [issue](https://github.com/fadedking007/pc-scanner/issues) and say what 
 - To notice games, it asks Windows for the file name of the program in front. It never touches the game itself. For Roblox, it also looks in Roblox's own log on your PC for lines about joining and leaving a game.
 - For the screen saver, it asks Windows how many seconds ago the mouse or keyboard was used. It never sees what you type.
 - The BeamNG mod only reads values, including the route on the game's map. It never changes your route, your car or the game. It sends them to your own PC, not over the network.
+- The Project Zomboid mod only reads too. It writes what it sees to one small file on your PC, in the folder that the game gives to mods. It doesn't change the game's files or your save.
 
 ## What's in here
 
@@ -312,7 +359,7 @@ Open an [issue](https://github.com/fadedking007/pc-scanner/issues) and say what 
 | `UNINSTALL.bat` | Takes everything out again |
 | `Extras` | Install just one part, plus the Mac and Linux script |
 | `Files` | What the installer uses |
-| `Source` | The code for the Flipper app, the BeamNG mod and PC Scanner Temps |
+| `Source` | The code for the Flipper app, the two game mods and PC Scanner Temps |
 | `Tests` | Checks that run before every new version |
 | `Pictures` | The pictures on this page |
 
@@ -326,4 +373,4 @@ Copy `Source/Flipper app/pc_scanner` into `applications_user` in your firmware's
 - PC Scanner Temps reads the sensors with [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (MPL 2.0). The licenses of everything it uses are in `Source/PC Scanner Temps/LICENSES.txt`.
 - Idea, design and testing by fadedking007. The code was written by Claude, an AI made by Anthropic.
 
-This is a fan project. It isn't made by or connected to Flipper Devices or BeamNG.
+This is a fan project. It isn't made by or connected to Flipper Devices, BeamNG or The Indie Stone.
