@@ -212,6 +212,7 @@ To look for one right away, right-click the orange gauge near the clock and pick
 
 | Version | |
 |---|---|
+| **7.6** | Fixes updating: after 7.5, the app on the Flipper was never offered its update |
 | **7.5** | The screen cracks when you wreck your car, until you reset it |
 | **7.4** | A sleeping graphics card shows its last temperature and use |
 | **7.3** | Boost is exactly what the game says |
