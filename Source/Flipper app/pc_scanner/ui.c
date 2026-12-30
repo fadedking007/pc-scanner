@@ -123,11 +123,24 @@ static void header(Canvas* c, const Pc* p, const char* title) {
     // While playing, a warning is only a few letters up here
     const char* tip = pc_tip(p);
     canvas_draw_str(c, 3, 9, tip ? tip : title);
-    // page dots
-    int shown = 0;
+    // The page dots. With the warning light on, only the ones around this page if there's no room for all of them.
+    uint8_t n;
+    const bool bad = any_bad(p, &n);
+    int shown = 0, here = 0, all = 0;
     for(int i = PAGES - 1; i >= 0; i--) {
         if(!pc_page_shown(p, pc_order[i])) continue;
-        int x = (cell ? 98 : 114) - 3 * shown++;
+        if(pc_order[i] == p->page) here = all;
+        all++;
+    }
+    const int room = !n ? PAGES : cell ? 6 : 10;
+    int skip = here - room / 2;
+    if(skip > all - room) skip = all - room;
+    if(skip < 0) skip = 0;
+    for(int i = PAGES - 1; i >= 0; i--) {
+        if(!pc_page_shown(p, pc_order[i])) continue;
+        const int dot = shown++ - skip;
+        if(dot < 0 || dot >= room) continue;
+        int x = (cell ? 98 : 114) - 3 * dot;
         if(pc_order[i] == p->page)
             canvas_draw_box(c, x, 4, 3, 3);
         else
@@ -136,10 +149,8 @@ static void header(Canvas* c, const Pc* p, const char* title) {
     link_draw(c, p, 120, 1);
     battery_draw(c, p, 118, 9);
     // "check engine" light
-    uint8_t n;
-    bool bad = any_bad(p, &n);
     if(n && (!bad || p->frame % 8 < 5)) {
-        sign(c, cell ? 66 : 79);
+        sign(c, cell ? 75 : 79);
     }
     canvas_set_color(c, ColorBlack);
     canvas_set_font(c, FontSecondary);
@@ -349,7 +360,7 @@ static void page_laptop(Canvas* c, const Pc* p) {
     header(c, p, "LAPTOP");
     if(!pc_tip(p)) {
         canvas_set_color(c, ColorWhite);
-        canvas_draw_str(c, 50, 9, l->sheet ? "2/2" : "1/2");
+        canvas_draw_str(c, 48, 9, l->sheet ? "2/2" : "1/2");
         canvas_set_color(c, ColorBlack);
     }
     const bool plugged = l->state != LapOut;
