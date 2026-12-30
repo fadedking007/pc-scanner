@@ -287,6 +287,7 @@ static bool handle_key(Pc* p, const InputEvent* e) {
         if(p->page == PAGE_GRAPH) p->series = (p->series + 3) % 4;
         if(p->page == PAGE_CODES && p->sel) p->sel--;
         if(p->page == PAGE_DRIVE) drive_turn(p, -1, e->type == InputTypeRepeat);
+        if(p->page == PAGE_LAPTOP && e->type == InputTypeShort) pc_laptop_key(p);
         if(p->page == PAGE_GAME && p->game.sheet) p->game.sheet--;
         if(p->page == PAGE_SETTINGS) p->set_sel = (p->set_sel + pc_rows(p->folder) - 1) % pc_rows(p->folder);
         break;
@@ -294,6 +295,7 @@ static bool handle_key(Pc* p, const InputEvent* e) {
         if(p->page == PAGE_GRAPH) p->series = (p->series + 1) % 4;
         if(p->page == PAGE_SETTINGS) p->set_sel = (p->set_sel + 1) % pc_rows(p->folder);
         if(p->page == PAGE_DRIVE) drive_turn(p, 1, e->type == InputTypeRepeat);
+        if(p->page == PAGE_LAPTOP && e->type == InputTypeShort) pc_laptop_key(p);
         if(p->page == PAGE_GAME && p->game.sheet + 1 < recap_sheets(p)) p->game.sheet++;
         if(p->page == PAGE_CODES) {
             Code codes[CODES];
@@ -314,6 +316,8 @@ static bool handle_key(Pc* p, const InputEvent* e) {
             pc_open(p);
         } else if(p->page == PAGE_DRIVE) {
             if(p->drive.view != VIEW_CODES) drive_reset(&p->drive); // OK is for the codes on that one
+        } else if(p->page == PAGE_LAPTOP) {
+            pc_laptop_key(p);
         } else if(p->page == PAGE_GAME) {
             if(p->game.recap) game_leave(p);
         } else if(p->page == PAGE_QUIT) {
